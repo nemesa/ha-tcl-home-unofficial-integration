@@ -13,12 +13,19 @@
 - Breeva Air Purifier A3 (by Ajsalemo)
 - Breeva Air Purifier A5 (by Ajsalemo)
 - Cylindrical AC (by joe-sal)
+- P5 tumble dryer (tested with DP0850WC0NE)
 
 ## Notes by device types
 
 ### Portable AC 
 
   No ad-hoc temperature type change between Celsius and Fahrenheit; it will use the System-defined temperature type.
+
+### P5 tumble dryer
+
+The **Dryer program** sensor reports Off, Ready, or Running for recognized
+states. **Dryer remaining time** reports the device's estimate in minutes
+while a program is running. Both sensors are read-only.
 
 ## Unsupported device types
   Devices not recognized by the integration will be create as a remote. The device type will be shown, under The Device Info in this sample it's "Smart TV"

@@ -16,7 +16,7 @@ from .config_entry import (
 )
 from .coordinator import IotDeviceCoordinator
 from .device import Device, get_device_storage, store_rn_prode_data
-from .device_types import is_implemented_by_integration
+from .device_types import is_implemented_by_integration, is_p5_dryer
 from .device_rn_probe import fetch_and_parse_config
 from .data_storage import (
     delete_internal_settings_file,
@@ -84,7 +84,7 @@ async def async_setup_entry(
         _LOGGER.info("Setup.async_setup_entry aws_iot.get_all_things result %s", things)
 
     for thing in things.data:
-        is_implemented = is_implemented_by_integration(thing.device_name)
+        is_implemented = is_implemented_by_integration(thing.device_name, thing.product_key)
 
         if thing.is_online and is_implemented:
             if configData.verbose_setup_logging:
@@ -98,6 +98,10 @@ async def async_setup_entry(
                 _LOGGER.warning("Setup.async_setup_entry device is not online or not implemented by this integration (is_implemented:%s): %s",is_implemented,thing)
 
         device_id = thing.device_id
+
+        if is_p5_dryer(thing.product_key):
+            config_entry.devices.append(Device(tcl_thing=thing, aws_thing=aws_thing))
+            continue
 
         probe_result = await fetch_and_parse_config(
             hass= hass, 

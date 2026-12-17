@@ -28,6 +28,7 @@ from .tcl_device_duct_ac import (TCL_DuctAC_DeviceData,
 from .tcl_device_portable_ac import (TCL_PortableAC_DeviceData,
                                      get_stored_portable_ac_data,
                                      handle_portable_ac_mode_change)
+from .tcl_device_p5_dryer import P5DryerState
 from .tcl_device_spit_ac import (TCL_SplitAC_DeviceData,
                                  get_stored_spit_ac_data,
                                  handle_split_ac_mode_change)
@@ -78,8 +79,12 @@ class Device:
             self.name = tcl_thing.nick_name
             self.firmware_version = tcl_thing.firmware_version
 
-        self.device_type = calculateDeviceType(self.device_type_str)
+        self.device_type = calculateDeviceType(self.device_type_str, self.product_key)
         self.is_implemented_by_integration = self.device_type is not None
+        if self.device_type is DeviceTypeEnum.P5_DRYER:
+            self.has_aws_thing = "true" if aws_thing is not None else "false"
+            self.data = P5DryerState.from_shadow(aws_thing)
+            return
         if aws_thing is not None:
             self.has_aws_thing = "true"
             try:
@@ -205,6 +210,7 @@ class Device:
         | TCL_Dehumidifier_DF_DeviceData
         | TCL_DuctAC_DeviceData
         | TCL_Breeva_DeviceData
+        | P5DryerState
         | None
     ) = None
 

@@ -1,6 +1,7 @@
 from enum import StrEnum
 
 class DeviceTypeEnum(StrEnum):
+    P5_DRYER = "P5 Dryer"
     SPLIT_AC = "Split AC"
     SPLIT_AC_FRESH_AIR = "Split AC Fresh air"
     PORTABLE_AC = "Portable AC"
@@ -21,10 +22,19 @@ def is_device_with_number(original_device_type: str, device_type_to_check: str) 
     return False
 
 
-def is_implemented_by_integration(device_type: str) -> bool:
+def is_p5_dryer(product_key: str | None) -> bool:
+    """Recognize the verified P5 dryer product family."""
+    return product_key == "czDA3X1KSVuVyga7"
+
+
+def is_implemented_by_integration(device_type: str, product_key: str | None = None) -> bool:
+    if is_p5_dryer(product_key):
+        return True
 
     known_device_types=[]
     for known_device_str in DeviceTypeEnum:        
+        if known_device_str is DeviceTypeEnum.P5_DRYER:
+            continue
         known_device_types.append(known_device_str)
         if is_device_with_number(known_device_str, device_type):
             device_type = known_device_str
@@ -34,7 +44,11 @@ def is_implemented_by_integration(device_type: str) -> bool:
     return False
 
 
-def calculateDeviceType(device_type: str) -> DeviceTypeEnum | None:
+def calculateDeviceType(
+    device_type: str, product_key: str | None = None,
+) -> DeviceTypeEnum | None:
+    if is_p5_dryer(product_key):
+        return DeviceTypeEnum.P5_DRYER
     if device_type == "Portable AC":
         return DeviceTypeEnum.PORTABLE_AC
     elif device_type == "Dehumidifier DEM":
@@ -59,6 +73,8 @@ def calculateDeviceType(device_type: str) -> DeviceTypeEnum | None:
         return DeviceTypeEnum.AIR_PURIFIER_BREEVA_A5
     else:
         for known_device_str in DeviceTypeEnum:
+            if known_device_str is DeviceTypeEnum.P5_DRYER:
+                continue
             if is_device_with_number(known_device_str, device_type):
                 return known_device_str
     return None
