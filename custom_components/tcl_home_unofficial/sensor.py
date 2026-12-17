@@ -3,12 +3,14 @@ import logging
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity,SensorStateClass
 from homeassistant.const import UnitOfEnergy, UnitOfTemperature, UnitOfTime, PERCENTAGE
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .config_entry import New_NameConfigEntry
 from .coordinator import IotDeviceCoordinator
 from .device import Device
 from .device_features import DeviceFeatureEnum
+from .device_types import DeviceTypeEnum
+from .tcl_device_p5_dryer import P5DryerState
 from .tcl_entity_base import TclEntityBase
 _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
@@ -20,6 +22,14 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
     sensors = []
     for device in config_entry.devices:
+        if device.device_type is DeviceTypeEnum.P5_DRYER:
+            sensors.extend((
+                P5DryerProgramSensor(coordinator, "DryerProgram", "Dryer program", device),
+                P5DryerRemainingTimeSensor(
+                    coordinator, "DryerRemainingTime", "Dryer remaining time", device
+                ),
+            ))
+            continue
         if DeviceFeatureEnum.SENSOR_CURRENT_TEMPERATURE in device.supported_features:
             sensors.append(
                 TemperatureSensor(
@@ -236,6 +246,51 @@ async def async_setup_entry(
             )
 
     async_add_entities(sensors)
+
+
+class P5DryerSensor(TclEntityBase, SensorEntity):
+    def __init__(
+        self, coordinator: IotDeviceCoordinator, sensor_type: str, name: str, device: Device
+    ) -> None:
+        super().__init__(coordinator, sensor_type, name, device)
+        self._device_id = device.device_id
+
+    @property
+    def available(self) -> bool:
+        device = self.coordinator.get_device_by_id(self._device_id)
+        return (
+            self.coordinator.last_update_success
+            and device is not None
+            and device.is_online == 1
+            and isinstance(device.data, P5DryerState)
+        )
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self.async_write_ha_state()
+
+
+class P5DryerProgramSensor(P5DryerSensor):
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["off", "ready", "running"]
+    _attr_icon = "mdi:tumble-dryer"
+
+    @property
+    def native_value(self) -> str | None:
+        device = self.coordinator.get_device_by_id(self._device_id)
+        return device.data.program if device is not None and isinstance(device.data, P5DryerState) else None
+
+
+class P5DryerRemainingTimeSensor(P5DryerSensor):
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+
+    @property
+    def native_value(self) -> int | None:
+        device = self.coordinator.get_device_by_id(self._device_id)
+        return device.data.remaining_minutes if device is not None and isinstance(device.data, P5DryerState) else None
+
+
 class TemperatureSensor(TclEntityBase, SensorEntity):
     def __init__(
         self,
