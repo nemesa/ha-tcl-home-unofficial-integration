@@ -122,6 +122,7 @@ class DeHumidifierHandler(TclEntityBase, HumidifierEntity):
         options_mode=list[str],              
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
+        self._attr_translation_key = DeviceFeatureEnum.HUMIDIFIER
         self.is_on_fn=is_on_fn        
         self.current_humidity_fn=current_humidity_fn
         self.target_humidity_fn=target_humidity_fn

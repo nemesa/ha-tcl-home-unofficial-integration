@@ -5,6 +5,7 @@ import logging
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
+    BinarySensorEntityDescription,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -36,6 +37,7 @@ async def async_setup_entry(
                 device=device,
                 type="IsOnline",
                 name="Is Online",
+                deviceFeature=DeviceFeatureEnum.SENSOR_IS_ONLINE,
                 icon_fn=lambda device: (
                     "mdi:cloud-check-outline"
                     if device.is_online == 1
@@ -56,6 +58,7 @@ async def async_setup_entry(
                     device=device,
                     type="IsDehumidifierWaterBucketFull",
                     name="Is Water Bucket Full",
+                    deviceFeature=DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_WATER_BUCKET_FULL,
                     icon_fn=lambda device: (
                         "mdi:bucket"
                         if 5 in device.data.error_code
@@ -76,6 +79,7 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
         device: Device,
         type: str,
         name: str,
+        deviceFeature: DeviceFeatureEnum,
         icon_fn: lambda device: str,
         is_on_fn: lambda device: bool,
     ) -> None:
@@ -86,6 +90,10 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
         self.icon_fn = icon_fn
         self.is_on_fn = is_on_fn
         self.prev_state = self.is_on_fn(self.device)
+        self.entity_description = BinarySensorEntityDescription(
+            key=deviceFeature,
+            translation_key=deviceFeature,
+        )
 
     @property
     def icon(self):
@@ -113,12 +121,17 @@ class BinarySensorHandlerOccupancy(TclEntityBase, BinarySensorEntity):
         device: Device,
         type: str,
         name: str,
+        deviceFeature: DeviceFeatureEnum,
         icon_fn: lambda device: str,
         is_on_fn: lambda device: bool,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.icon_fn = icon_fn
         self.is_on_fn = is_on_fn
+        self.entity_description = BinarySensorEntityDescription(
+            key=deviceFeature,
+            translation_key=deviceFeature,
+        )
 
     @property
     def icon(self):
@@ -144,6 +157,7 @@ class DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
         device: Device,
         type: str,
         name: str,
+        deviceFeature: DeviceFeatureEnum,
         icon_fn: lambda device: str,
         is_on_fn: lambda device: bool,
         is_available_fn: lambda device: bool,
@@ -155,6 +169,7 @@ class DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
             device=device,
             type=type,
             name=name,
+            deviceFeature=deviceFeature,
             icon_fn=icon_fn,
             is_on_fn=is_on_fn,
         )

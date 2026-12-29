@@ -1,7 +1,12 @@
 """Interfaces with the Integration 101 Template api sensors."""
 import logging
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity,SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
+)
 from homeassistant.const import UnitOfEnergy, UnitOfTemperature, UnitOfTime, PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -27,6 +32,7 @@ async def async_setup_entry(
                     device=device,
                     type="CurrentTemperature",
                     name="Current Temperature",
+                    translation_key=DeviceFeatureEnum.SENSOR_CURRENT_TEMPERATURE,
                     value_fn=lambda device: device.data.current_temperature,
                 )
             )
@@ -37,6 +43,7 @@ async def async_setup_entry(
                     device=device,
                     type="InternalUnitCoilTemperature",
                     name="Internal Unit Coil Temperature",
+                    translation_key=DeviceFeatureEnum.SENSOR_INTERNAL_UNIT_COIL_TEMPERATURE,
                     value_fn=lambda device: device.data.internal_unit_coil_temperature,
                 )
             )
@@ -47,6 +54,7 @@ async def async_setup_entry(
                     device=device,
                     type="ExternalUnitCoilTemperature",
                     name="External Unit Coil Temperature",
+                    translation_key=DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_COIL_TEMPERATURE,
                     value_fn=lambda device: device.data.external_unit_coil_temperature,
                 )
             )
@@ -57,6 +65,7 @@ async def async_setup_entry(
                     device=device,
                     type="ExternalUnitTemperature",
                     name="External Unit Temperature",
+                    translation_key=DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_TEMPERATURE,
                     value_fn=lambda device: device.data.external_unit_temperature,
                 )
             )
@@ -67,6 +76,7 @@ async def async_setup_entry(
                     device=device,
                     type="ExternalUnitExhaustTemperature",
                     name="External Unit Exhaust Temperature",
+                    translation_key=DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_EXHAUST_TEMPERATURE,
                     value_fn=lambda device: device.data.external_unit_exhaust_temperature,
                 )
             )
@@ -77,6 +87,7 @@ async def async_setup_entry(
                     device=device,
                     type="DehumidifierEnvHumidity",
                     name="Environment Humidity",
+                    translation_key=DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_ENV_HUMIDITY,
                     value_fn=lambda device: device.data.env_humidity,
                 )
             )
@@ -87,6 +98,7 @@ async def async_setup_entry(
                     device=device,
                     type="TVOC.Value",
                     name="TVOC Value",
+                    translation_key=f"{DeviceFeatureEnum.SENSOR_FRESH_AIR_TVOC}.value",
                     value_fn=lambda device: device.data.tvoc_value,
                 )
             )
@@ -96,6 +108,7 @@ async def async_setup_entry(
                     device=device,
                     type="TVOC.Level",
                     name="TVOC Level",
+                    translation_key=f"{DeviceFeatureEnum.SENSOR_FRESH_AIR_TVOC}.level",
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
@@ -111,6 +124,7 @@ async def async_setup_entry(
                     device=device,
                     type="SplitAC.TVOC.Value",
                     name="TVOC Value",
+                    translation_key=DeviceFeatureEnum.SENSOR_SPLIT_AC_TVOC_VALUE,
                     value_fn=lambda device: device.data.sensor_TVOC_value,
                 )
             )
@@ -122,6 +136,7 @@ async def async_setup_entry(
                     device=device,
                     type="SplitAC.TVOC.Level",
                     name="TVOC Level",
+                    translation_key=DeviceFeatureEnum.SENSOR_SPLIT_AC_TVOC_LEVEL,
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
@@ -137,6 +152,7 @@ async def async_setup_entry(
                     device=device,
                     type="PM25.Level",
                     name="PM25 Level",
+                    translation_key=DeviceFeatureEnum.SENSOR_PM25_SENSOR_LEVEL,
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
@@ -151,6 +167,7 @@ async def async_setup_entry(
                     device=device,
                     type="TVOC.SENSOR.Level",
                     name="TVOC Level",
+                    translation_key=DeviceFeatureEnum.SENSOR_VOC_SENSOR_LEVEL,
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
@@ -165,6 +182,7 @@ async def async_setup_entry(
                     device=device,
                     type="TodayEnergyConsumption",
                     name="Today Energy Consumption",
+                    translation_key=f"{DeviceFeatureEnum.SENSOR_POWER_CONSUMPTION_DAILY}.today",
                     value_fn=lambda device: round(device.extra_tcl_data.get("today_total_electricity",0),2),
                 )
             )
@@ -174,6 +192,7 @@ async def async_setup_entry(
                     device=device,
                     type="YesterdayEnergyConsumption",
                     name="Yesterday Energy Consumption",
+                    translation_key=f"{DeviceFeatureEnum.SENSOR_POWER_CONSUMPTION_DAILY}.yesterday",
                     value_fn=lambda device: round(device.extra_tcl_data.get("yesterday_total_electricity",0),2),
                 )
             )
@@ -184,6 +203,7 @@ async def async_setup_entry(
                     device=device,
                     type="TodayWorkTime",
                     name="Today Work Time",
+                    translation_key=f"{DeviceFeatureEnum.SENSOR_WORK_TIME_DAILY}.today",
                     device_classification=SensorDeviceClass.DURATION,
                     state_classification=SensorStateClass.TOTAL_INCREASING,
                     native_unit_of_measurement=UnitOfTime.HOURS,
@@ -197,6 +217,7 @@ async def async_setup_entry(
                     device=device,
                     type="YesterdayWorkTime",
                     name="Yesterday Work Time",
+                    translation_key=f"{DeviceFeatureEnum.SENSOR_WORK_TIME_DAILY}.yesterday",
                     device_classification=SensorDeviceClass.DURATION,
                     state_classification=SensorStateClass.TOTAL_INCREASING,
                     native_unit_of_measurement=UnitOfTime.HOURS,
@@ -212,6 +233,7 @@ async def async_setup_entry(
                     device=device,
                     type="FilterLifeTime",
                     name="Filter Life Time",
+                    translation_key=DeviceFeatureEnum.SENSOR_FILTER_LIFETIME,
                     device_classification=SensorDeviceClass.DURATION,
                     state_classification=SensorStateClass.MEASUREMENT,
                     native_unit_of_measurement=UnitOfTime.HOURS,
@@ -227,6 +249,7 @@ async def async_setup_entry(
                     device=device,
                     type="PM25SensorValue",
                     name="PM2.5 Sensor Value",
+                    translation_key=DeviceFeatureEnum.SENSOR_PM25_SENSOR_VALUE,
                     device_classification=SensorDeviceClass.PM25,
                     state_classification=SensorStateClass.MEASUREMENT,
                     native_unit_of_measurement="µg/m³",
@@ -244,9 +267,15 @@ class TemperatureSensor(TclEntityBase, SensorEntity):
         type: str,
         name: str,
         value_fn,
+        translation_key: str | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.value_fn = value_fn
+        if translation_key is not None:
+            self.entity_description = SensorEntityDescription(
+                key=translation_key,
+                translation_key=translation_key,
+            )
     @property
     def device_class(self) -> str:
         return SensorDeviceClass.TEMPERATURE
@@ -268,9 +297,15 @@ class HumiditySensor(TclEntityBase, SensorEntity):
         type: str,
         name: str,
         value_fn,
+        translation_key: str | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.value_fn = value_fn
+        if translation_key is not None:
+            self.entity_description = SensorEntityDescription(
+                key=translation_key,
+                translation_key=translation_key,
+            )
     @property
     def device_class(self) -> str:
         return SensorDeviceClass.HUMIDITY
@@ -292,9 +327,15 @@ class VolatileOrganicCompoundsSensor(TclEntityBase, SensorEntity):
         type: str,
         name: str,
         value_fn,
+        translation_key: str | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.value_fn = value_fn
+        if translation_key is not None:
+            self.entity_description = SensorEntityDescription(
+                key=translation_key,
+                translation_key=translation_key,
+            )
         
         self.CONCENTRATION_MICROGRAMS_PER_CUBIC_METER = "µg/m³"
         self.CONCENTRATION_MILLIGRAMS_PER_CUBIC_METER = "mg/m³"
@@ -332,6 +373,7 @@ class IntNumberSensor(TclEntityBase, SensorEntity):
         device_classification: str,
         state_classification: str,
         native_unit_of_measurement: str,
+        translation_key: str | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.value_fn = value_fn
@@ -339,6 +381,11 @@ class IntNumberSensor(TclEntityBase, SensorEntity):
         self.device_classification=device_classification
         self.icon_fn = icon_fn
         self.input_native_unit_of_measurement=native_unit_of_measurement
+        if translation_key is not None:
+            self.entity_description = SensorEntityDescription(
+                key=translation_key,
+                translation_key=translation_key,
+            )
     @property
     def icon(self):
         return self.icon_fn(self.device)
@@ -367,9 +414,15 @@ class EnergyConsumptionSensor(TclEntityBase, SensorEntity):
         type: str,
         name: str,
         value_fn,
+        translation_key: str | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.value_fn = value_fn
+        if translation_key is not None:
+            self.entity_description = SensorEntityDescription(
+                key=translation_key,
+                translation_key=translation_key,
+            )
     @property
     def device_class(self) -> str:
         return SensorDeviceClass.ENERGY

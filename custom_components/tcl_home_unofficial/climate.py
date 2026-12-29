@@ -217,6 +217,7 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         options_mode=list[str],
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
+        self._attr_translation_key = DeviceFeatureEnum.CLIMATE
 
         self.current_target_temp_fn = current_target_temp_fn
         self.current_temp_fn = current_temp_fn

@@ -3,7 +3,11 @@
 import logging
 from typing import Any
 
-from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
+from homeassistant.components.button import (
+    ButtonDeviceClass,
+    ButtonEntity,
+    ButtonEntityDescription,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -85,7 +89,9 @@ async def async_setup_entry(
                     icon_fn=lambda device: "mdi:cancel"
                     if device and device.data and device.data.self_clean == 1
                     else "mdi:broom",
-                    value_fn=lambda device: device.data.self_clean,
+                    value_fn=lambda device: (
+                        device.data.self_clean if device and device.data else 0
+                    ),
                 )
             )
 
@@ -116,6 +122,8 @@ class ButtonHandler(TclEntityBase, ButtonEntity):
         self.name_fn = name_fn
         self.icon_fn = icon_fn
         self.value_fn = value_fn
+        self.deviceFeature = deviceFeature
+        self._device_id = device.device_id
         self.iot_handler = DesiredStateHandlerForButton(
             hass=hass,
             coordinator=coordinator,
@@ -123,12 +131,24 @@ class ButtonHandler(TclEntityBase, ButtonEntity):
             device=self.device,
         )
 
-    @property
-    def name(self) -> str:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+    def _refresh_device(self) -> Device:
+        device = self.coordinator.get_device_by_id(self._device_id)
+        if device is not None:
+            self.device = device
         self.iot_handler.refreshDevice(self.device)
+        return self.device
 
-        return self.name_fn(self.device)
+    @property
+    def translation_key(self) -> str | None:
+        device = self._refresh_device()
+        if self.value_fn(device) == 1:
+            return f"{self.deviceFeature}.on"
+        return f"{self.deviceFeature}.off"
+
+    @property
+    def name(self) -> str | None:
+        self._refresh_device()
+        return super().name
 
     @property
     def device_class(self) -> str:
@@ -136,16 +156,13 @@ class ButtonHandler(TclEntityBase, ButtonEntity):
 
     @property
     def icon(self):
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
-
-        return self.icon_fn(self.device)
+        device = self._refresh_device()
+        return self.icon_fn(device)
 
     async def async_press(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
+        device = self._refresh_device()
 
-        if self.value_fn(self.device) == 1:
+        if self.value_fn(device) == 1:
             await self.iot_handler.call_button(0)
         else:
             await self.iot_handler.call_button(1)
@@ -159,6 +176,10 @@ class Reload_Button(TclNonPollingEntityBase, ButtonEntity):
         )
         self.coordinator = coordinator
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self.entity_description = ButtonEntityDescription(
+            key="button.sync_with_tcl_home",
+            translation_key="button.sync_with_tcl_home",
+        )
 
     @property
     def device_class(self) -> str:
@@ -200,6 +221,10 @@ class NotImplementedDevice_Clear_ManualStateDump_Button(
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self.selfDiagnostics = SelfDiagnostics(hass=hass, device_id=device.device_id)
         self._attr_entity_registry_enabled_default = enabled
+        self.entity_description = ButtonEntityDescription(
+            key="button.clear_manual_state_dump",
+            translation_key="button.clear_manual_state_dump",
+        )
 
     @property
     def device_class(self) -> str:
@@ -225,6 +250,10 @@ class Reset_Has_Power_Consumption_Button(TclNonPollingEntityBase, ButtonEntity):
         self.coordinator = coordinator
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_entity_registry_enabled_default = enabled
+        self.entity_description = ButtonEntityDescription(
+            key="button.reset_has_power_consumption",
+            translation_key="button.reset_has_power_consumption",
+        )
 
     @property
     def device_class(self) -> str:
@@ -255,6 +284,10 @@ class Reset_Has_Work_Time_Button(TclNonPollingEntityBase, ButtonEntity):
         self.coordinator = coordinator
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_entity_registry_enabled_default = enabled
+        self.entity_description = ButtonEntityDescription(
+            key="button.reset_has_work_time",
+            translation_key="button.reset_has_work_time",
+        )
 
     @property
     def device_class(self) -> str:

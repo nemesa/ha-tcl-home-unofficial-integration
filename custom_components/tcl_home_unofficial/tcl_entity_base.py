@@ -35,7 +35,9 @@ class TclEntityBase(CoordinatorEntity):
         return toDeviceInfo(self.device)
 
     @property
-    def name(self) -> str:
+    def name(self) -> str | None:
+        if self.translation_key is not None:
+            return super().name
         return self._name
 
     @property
@@ -65,7 +67,9 @@ class TclNonPollingEntityBase(Entity):
         return toDeviceInfo(self.device)
 
     @property
-    def name(self) -> str:
+    def name(self) -> str | None:
+        if self.translation_key is not None:
+            return super().name
         return self._name
 
     @property

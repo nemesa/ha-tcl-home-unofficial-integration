@@ -1,44 +1,44 @@
 {
-    "config": {
-        "abort": {
-            "already_configured": "Device is already configured"
-        },
-        "error": {
-            "cannot_connect": "Failed to connect",
-            "invalid_auth": "Invalid authentication",
-            "unknown": "Unexpected error"
-        },
-        "flow_title": "TCL Home app - Unofficial (flow_title)",
-        "step": {
-            "settings_of_app": {
-                "data": {
-                    "app_login_url": "App Login Url",
-                    "cloud_urls": "App Cloud URLs",
-                    "app_id": "App Id"
-                },
-                "description": "Ususally you should leave this values as they are. They are here in case TCL changes this values in the future. In that case you could correct theme here without need to update the integration.",
-                "title": "Android app settings"
-            },
-            "settings_of_logs": {
-              "title": "Log settings",
-              "description": "You can turn on logging later in the options of the integration. Logs will be in the Settings -> System -> Logs -> ([...] menu) -> Show raw logs",
-              "data": {
-                "verbose_device_logging": "Device related logs, raw jsons of device states changes, ect.",
-                "verbose_session_logging": "Session management logs, access tokens, etc.",
-                "verbose_setup_logging": "Setup related logs, configuration flow inital found devices, etc."
-              }
-            },
-            "user": {
-                "data": {
-                    "password": "TCL Home app - Password",
-                    "username": "TCL Home app - Email"
-                },
-                "description": "This integartion will disguise itself as the TCL-Home Android application. Use the same credentials as you use in the app. (It's recommended to use a separate account for this integration and share the devices for the new account in case TCL would ban the acount.)",
-                "title": "Account"
-            }
-        }
+  "config": {
+    "abort": {
+      "already_configured": "Device is already configured"
     },
-    "options": {
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication",
+      "unknown": "Unexpected error"
+    },
+    "flow_title": "TCL Home app - Unofficial (flow_title)",
+    "step": {
+      "settings_of_app": {
+        "data": {
+          "app_login_url": "App Login Url",
+          "cloud_urls": "App Cloud URLs",
+          "app_id": "App Id"
+        },
+        "description": "Ususally you should leave this values as they are. They are here in case TCL changes this values in the future. In that case you could correct theme here without need to update the integration.",
+        "title": "Android app settings"
+      },
+      "settings_of_logs": {
+        "title": "Log settings",
+        "description": "You can turn on logging later in the options of the integration. Logs will be in the Settings -> System -> Logs -> ([...] menu) -> Show raw logs",
+        "data": {
+          "verbose_device_logging": "Device related logs, raw jsons of device states changes, ect.",
+          "verbose_session_logging": "Session management logs, access tokens, etc.",
+          "verbose_setup_logging": "Setup related logs, configuration flow inital found devices, etc."
+        }
+      },
+      "user": {
+        "data": {
+          "password": "TCL Home app - Password",
+          "username": "TCL Home app - Email"
+        },
+        "description": "This integartion will disguise itself as the TCL-Home Android application. Use the same credentials as you use in the app. (It's recommended to use a separate account for this integration and share the devices for the new account in case TCL would ban the acount.)",
+        "title": "Account"
+      }
+    }
+  },
+  "options": {
     "step": {
       "init": {
         "title": "Options",
@@ -69,6 +69,381 @@
           "verbose_session_logging": "Session management logs, access tokens, etc.",
           "verbose_setup_logging": "Setup related logs, configuration flow inital found devices, etc."
         }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "sensor.is_online": {
+        "name": "Is Online"
+      },
+      "sensor.dehumidifier.is_water_bucket_full": {
+        "name": "Is Water Bucket Full"
+      }
+    },
+    "button": {
+      "button.selfClean.on": {
+        "name": "Stop Evaporator Cleaning"
+      },
+      "button.selfClean.off": {
+        "name": "Start Evaporator Cleaning"
+      },
+      "button.sync_with_tcl_home": {
+        "name": "Sync with TCL Home"
+      },
+      "button.clear_manual_state_dump": {
+        "name": "Clear Manual State Dump Storage"
+      },
+      "button.reset_has_power_consumption": {
+        "name": "Try get Power Consumption Data"
+      },
+      "button.reset_has_work_time": {
+        "name": "Try get Work time Data"
+      }
+    },
+    "climate": {
+      "climate": {
+        "name": "Climate"
+      }
+    },
+    "humidifier": {
+      "humidifier": {
+        "name": "Dehumidifier"
+      }
+    },
+    "light": {
+      "ambientLight": {
+        "name": "Ambient Light"
+      }
+    },
+    "number": {
+      "number.targetDegree": {
+        "name": "Set Target Temperature"
+      },
+      "number.targetTemperature": {
+        "name": "Set Target Temperature"
+      },
+      "number.dehumidifier.humidity": {
+        "name": "Set Target Humidity"
+      },
+      "user_config.settings.native_temp_step": {
+        "name": "Set Temp. Step"
+      },
+      "user_config.settings.max_temp": {
+        "name": "Max Temp."
+      },
+      "user_config.settings.min_temp": {
+        "name": "Min Temp."
+      }
+    },
+    "select": {
+      "select.mode": {
+        "name": "Mode",
+        "state": {
+          "Cool": "Cool",
+          "Heat": "Heat",
+          "Dehumidification": "Dehumidification",
+          "Fan": "Fan",
+          "Auto": "Auto",
+          "Dry": "Dry",
+          "Turbo": "Turbo",
+          "Comfort": "Comfort",
+          "Continue": "Continue"
+        }
+      },
+      "select.windSpeed": {
+        "name": "Wind Speed",
+        "state": {
+          "Strong": "Strong",
+          "High": "High",
+          "Mid-high": "Mid-high",
+          "Medium": "Medium",
+          "Mid-low": "Mid-low",
+          "Low": "Low",
+          "Mute": "Mute",
+          "Auto": "Auto"
+        }
+      },
+      "select.windSpeed7Gear": {
+        "name": "Wind Speed",
+        "state": {
+          "Turbo": "Turbo",
+          "Auto": "Auto",
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "6": "6"
+        }
+      },
+      "select.workMode": {
+        "name": "Work Mode",
+        "state": {
+          "Auto": "Auto",
+          "Fan": "Fan",
+          "Sleep": "Sleep"
+        }
+      },
+      "select.WindowAcWindSpeed": {
+        "name": "Wind Speed",
+        "state": {
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "Auto": "Auto"
+        }
+      },
+      "select.dehumidifier.windSpeed.lowMediumHigh": {
+        "name": "Wind Speed",
+        "state": {
+          "Low": "Low",
+          "Medium": "Medium",
+          "High": "High"
+        }
+      },
+      "select.portableWindSpeed": {
+        "name": "Wind Speed",
+        "state": {
+          "High": "High",
+          "Low": "Low",
+          "Auto": "Auto"
+        }
+      },
+      "select.portableWind4ValueSpeed": {
+        "name": "Wind Speed",
+        "state": {
+          "High": "High",
+          "Medium": "Medium",
+          "Low": "Low",
+          "Auto": "Auto"
+        }
+      },
+      "select.windFeeling": {
+        "name": "Wind Feeling",
+        "state": {
+          "Not set": "Not set",
+          "Soft": "Soft",
+          "Shower": "Shower",
+          "Carpet": "Carpet",
+          "Surround": "Surround"
+        }
+      },
+      "select.verticalDirection": {
+        "name": "Up and Down air supply",
+        "state": {
+          "Up and down swing": "Up and down swing",
+          "Upwards swing": "Upwards swing",
+          "Downwards swing": "Downwards swing",
+          "Top fix": "Top fix",
+          "Upper fix": "Upper fix",
+          "Middle fix": "Middle fix",
+          "Lower fix": "Lower fix",
+          "Bottom fix": "Bottom fix",
+          "Not set": "Not set"
+        }
+      },
+      "select.verticalDirection.freshAir": {
+        "name": "Air flow",
+        "state": {
+          "Up and down swing": "Up and down swing",
+          "Upwards swing": "Upwards swing",
+          "Downwards swing": "Downwards swing",
+          "Top fix": "Top fix",
+          "Upper fix": "Upper fix",
+          "Middle fix": "Middle fix",
+          "Lower fix": "Lower fix",
+          "Bottom fix": "Bottom fix",
+          "Not set": "Not set"
+        }
+      },
+      "select.horizontalDirection": {
+        "name": "Left and Right air supply",
+        "state": {
+          "Left and right swing": "Left and right swing",
+          "Left swing": "Left swing",
+          "Middle swing": "Middle swing",
+          "Right swing": "Right swing",
+          "Left fix": "Left fix",
+          "Center-left fix": "Center-left fix",
+          "Middle fix": "Middle fix",
+          "Center-right fix": "Center-right fix",
+          "Right fix": "Right fix",
+          "Not set": "Not set"
+        }
+      },
+      "select.horizontalDirection.freshAir": {
+        "name": "Horizontal Air flow",
+        "state": {
+          "Left and right swing": "Left and right swing",
+          "Left swing": "Left swing",
+          "Middle swing": "Middle swing",
+          "Right swing": "Right swing",
+          "Left fix": "Left fix",
+          "Center-left fix": "Center-left fix",
+          "Middle fix": "Middle fix",
+          "Center-right fix": "Center-right fix",
+          "Right fix": "Right fix",
+          "Not set": "Not set"
+        }
+      },
+      "select.sleepMode": {
+        "name": "Sleep Mode",
+        "state": {
+          "Standard": "Standard",
+          "Elderly": "Elderly",
+          "Child": "Child",
+          "off": "off"
+        }
+      },
+      "select.freshAir": {
+        "name": "Fresh Air Strength",
+        "state": {
+          "Auto": "Auto",
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
+      "select.generatorMode": {
+        "name": "Generator Mode",
+        "state": {
+          "Not set": "Not set",
+          "L1 30%": "L1 30%",
+          "L2 50%": "L2 50%",
+          "L3 70%": "L3 70%"
+        }
+      },
+      "select.temperatureType": {
+        "name": "Temperature Type",
+        "state": {
+          "Fahrenheit": "Fahrenheit",
+          "Celsius": "Celsius"
+        }
+      }
+    },
+    "sensor": {
+      "sensor.current_temperature": {
+        "name": "Current Temperature"
+      },
+      "sensor.internal_unit_coil_temperature": {
+        "name": "Internal Unit Coil Temperature"
+      },
+      "sensor.external_unit_coil_temperature": {
+        "name": "External Unit Coil Temperature"
+      },
+      "sensor.external_unit_temperature": {
+        "name": "External Unit Temperature"
+      },
+      "sensor.external_unit_exhaust_temperature": {
+        "name": "External Unit Exhaust Temperature"
+      },
+      "sensor.dehumidifier.env_humidity": {
+        "name": "Environment Humidity"
+      },
+      "sensor.fresh_air.TVOC.value": {
+        "name": "TVOC Value"
+      },
+      "sensor.fresh_air.TVOC.level": {
+        "name": "TVOC Level"
+      },
+      "sensor.split_ac.sensorTVOCValue": {
+        "name": "TVOC Value"
+      },
+      "sensor.split_ac.sensorTVOCLevel": {
+        "name": "TVOC Level"
+      },
+      "sensor.PM25SensorLevel": {
+        "name": "PM25 Level"
+      },
+      "sensor.VOCSensorLevel": {
+        "name": "TVOC Level"
+      },
+      "sensor.power_consumption.daily.today": {
+        "name": "Today Energy Consumption"
+      },
+      "sensor.power_consumption.daily.yesterday": {
+        "name": "Yesterday Energy Consumption"
+      },
+      "sensor.work_time.daily.today": {
+        "name": "Today Work Time"
+      },
+      "sensor.work_time.daily.yesterday": {
+        "name": "Yesterday Work Time"
+      },
+      "sensor.filterLifeTime": {
+        "name": "Filter Life Time"
+      },
+      "sensor.PM25SensorValue": {
+        "name": "PM2.5 Sensor Value"
+      }
+    },
+    "switch": {
+      "switch.powerSwitch": {
+        "name": "Power Switch"
+      },
+      "switch.shieldSwitch": {
+        "name": "Shield Switch"
+      },
+      "switch.anionSwitch": {
+        "name": "Anion Switch"
+      },
+      "switch.panelLightAutoOFF": {
+        "name": "Panel Light Auto Off Switch"
+      },
+      "switch.screenSwitch": {
+        "name": "Screen Switch"
+      },
+      "switch.childLockSwitch": {
+        "name": "Child Lock Switch"
+      },
+      "switch.beepSwitch": {
+        "name": "Beep Mode Switch"
+      },
+      "switch.eco": {
+        "name": "ECO Switch"
+      },
+      "switch.AIeco": {
+        "name": "AI ECO Switch"
+      },
+      "switch.8CHeating": {
+        "name": "8 °C Heating"
+      },
+      "switch.healthy": {
+        "name": "Healthy Switch"
+      },
+      "switch.drying": {
+        "name": "Drying Switch"
+      },
+      "switch.screen": {
+        "name": "Diplay Light Switch"
+      },
+      "switch.lightSense": {
+        "name": "Light Sense"
+      },
+      "switch.swingWind": {
+        "name": "Up and down wind"
+      },
+      "switch.sleep": {
+        "name": "Sleep"
+      },
+      "switch.softWind": {
+        "name": "Soft Wind"
+      },
+      "switch.freshAir": {
+        "name": "Fresh Air"
+      },
+      "user_config.behavior.memorize_temp_by_mode": {
+        "name": "Save temp by mode"
+      },
+      "user_config.behavior.memorize_fan_speed_by_mode": {
+        "name": "Save fan speed by mode"
+      },
+      "user_config.behavior.silent_beep_when_turn_on": {
+        "name": "Silent beep when turn on"
+      },
+      "user_config.behavior.memorize_humidity_by_mode": {
+        "name": "Save humidity by mode"
       }
     }
   }
