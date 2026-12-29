@@ -36,8 +36,18 @@ class TCL_Breeva_DeviceData:
         self.anion_switch = int(try_get_value(delta, aws_thing_state, "anionSwitch", -1))
         self.shield_switch = int(try_get_value(delta, aws_thing_state, "shieldSwitch", -1))
         
-        self.ambient_light_power_switch=int(try_get_value(delta.get("ambientLight",{}), aws_thing_state.get("ambientLight",{}), "powerSwitch", -1))
-        self.ambient_light_brightness=int(try_get_value(delta.get("ambientLight",{}), aws_thing_state.get("ambientLight",{}), "brightness", -1))
+        delta_ambient = delta.get("ambientLight")
+        if not isinstance(delta_ambient, dict):
+            delta_ambient = {}
+        state_ambient = aws_thing_state.get("ambientLight")
+        if not isinstance(state_ambient, dict):
+            state_ambient = {}
+        self.ambient_light_power_switch = int(
+            try_get_value(delta_ambient, state_ambient, "powerSwitch", -1)
+        )
+        self.ambient_light_brightness = int(
+            try_get_value(delta_ambient, state_ambient, "brightness", -1)
+        )
         
         self.child_lock_switch = int(try_get_value(delta, aws_thing_state, "childLockSwitch", -1))        
         self.timer_remaining = int(try_get_value(delta, aws_thing_state, "timerRemaining", -1))

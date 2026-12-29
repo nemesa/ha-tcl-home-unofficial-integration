@@ -162,6 +162,9 @@ def handle_cylindrical_ac_mode_change(
                 desired_state["windSpeed7Gear"] = 0
         case ModeEnum.COOL:
             # Cool mode: set target temperature from stored preferences
+            desired_state["targetTemperature"] = (
+                ((stored_data or {}).get("target_temperature") or {}).get("Cool") or {}
+            ).get("value", 24)
             if DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features:
                 desired_state["windSpeedAutoSwitch"] = 1
                 desired_state["windSpeed7Gear"] = 0

@@ -67,6 +67,8 @@ class Device:
         self.supported_features = []
         self.mode_enum_to_value_mapp = {}
         self.mode_value_to_enum_mapp = {}
+        self.wind_speed_enum_to_value_mapp = {}
+        self.wind_speed_value_to_enum_mapp = {}
         self.is_online = False
         self.extra_tcl_data = extra_tcl_data if extra_tcl_data is not None else {}
         if tcl_thing is not None:
@@ -103,9 +105,10 @@ class Device:
                             capabilities_array = aws_thing["state"]["reported"][
                                 "capabilities"
                             ]
-                            capabilities_array.sort()
-                            self.capabilities = get_capabilities(capabilities_array)
-                            self.capabilities_str = json.dumps(capabilities_array)
+                            if isinstance(capabilities_array, list):
+                                sorted_capabilities = sorted(capabilities_array)
+                                self.capabilities = get_capabilities(sorted_capabilities)
+                                self.capabilities_str = json.dumps(sorted_capabilities)
             except Exception as e:
                 _LOGGER.error(
                     "Error while getting capabilities for device %s: %s",
@@ -194,6 +197,8 @@ class Device:
     storage: dict[str, any]
     mode_enum_to_value_mapp: dict[str, int]
     mode_value_to_enum_mapp: dict[int, str]
+    wind_speed_enum_to_value_mapp: dict[str, int]
+    wind_speed_value_to_enum_mapp: dict[int, str]
     extra_tcl_data: dict
     data: (
         TCL_SplitAC_DeviceData
@@ -235,6 +240,8 @@ class Device:
     def create_mode_mapps(self) -> None:
         self.mode_enum_to_value_mapp: dict[str, int] = {}
         self.mode_value_to_enum_mapp: dict[int, str] = {}
+        self.wind_speed_enum_to_value_mapp: dict[str, int] = {}
+        self.wind_speed_value_to_enum_mapp: dict[int, str] = {}
         work_mode = 0
         if DeviceFeatureEnum.INTERNAL_IS_AC in self.supported_features:
             if DeviceFeatureEnum.MODE_AC_AUTO in self.supported_features:
@@ -278,12 +285,12 @@ class Device:
                 DeviceFeatureEnum.SELECT_WIND_SPEED
                 in self.supported_features
             ):
-                self.mode_enum_to_value_mapp[AirPurifierFanWindSpeedStrEnum.LOW] = 1
-                self.mode_value_to_enum_mapp[1] = AirPurifierFanWindSpeedStrEnum.LOW
-                self.mode_enum_to_value_mapp[AirPurifierFanWindSpeedStrEnum.MEDIUM] = 2
-                self.mode_value_to_enum_mapp[2] = AirPurifierFanWindSpeedStrEnum.MEDIUM
-                self.mode_enum_to_value_mapp[AirPurifierFanWindSpeedStrEnum.HIGH] = 3
-                self.mode_value_to_enum_mapp[3] = AirPurifierFanWindSpeedStrEnum.HIGH
+                self.wind_speed_enum_to_value_mapp[AirPurifierFanWindSpeedStrEnum.LOW] = 1
+                self.wind_speed_value_to_enum_mapp[1] = AirPurifierFanWindSpeedStrEnum.LOW
+                self.wind_speed_enum_to_value_mapp[AirPurifierFanWindSpeedStrEnum.MEDIUM] = 2
+                self.wind_speed_value_to_enum_mapp[2] = AirPurifierFanWindSpeedStrEnum.MEDIUM
+                self.wind_speed_enum_to_value_mapp[AirPurifierFanWindSpeedStrEnum.HIGH] = 3
+                self.wind_speed_value_to_enum_mapp[3] = AirPurifierFanWindSpeedStrEnum.HIGH
 
             if DeviceFeatureEnum.SELECT_WORK_MODE in self.supported_features:
                 self.mode_enum_to_value_mapp[AirPurifierWorkModeStrEnum.AUTO] = 0
@@ -453,21 +460,6 @@ def get_desired_state_for_mode_change(
         )
         
     return desired_state
-
-
-async def store_rn_prode_data(
-    hass: HomeAssistant, device_id, rn_probe_data: dict
-) -> dict:
-    stored_data = await get_stored_data(hass, device_id)
-    stored_data, need_save = safe_set_value(
-        data=stored_data,
-        path="non_user_config.rn_probe_data",
-        value=rn_probe_data,
-        overwrite_if_exists=True,
-    )
-    if need_save:
-        await set_stored_data(hass, device_id, stored_data)
-    return await get_stored_data(hass, device_id)
 
 
 async def store_rn_prode_data(

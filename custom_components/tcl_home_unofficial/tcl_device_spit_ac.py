@@ -131,7 +131,9 @@ def handle_split_ac_mode_change(desired_state:dict, value:ModeEnum, supported_fe
             if (DeviceFeatureEnum.INTERNAL_HAS_TURBO_PROPERTY in supported_features):
                 desired_state["turbo"] = 0
                 desired_state["ECO"] = 0
-                desired_state["targetTemperature"] = 24
+            desired_state["targetTemperature"] = (
+                ((stored_data or {}).get("target_temperature") or {}).get("Cool") or {}
+            ).get("value", 24)
             if (DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features):
                 desired_state["eightAddHot"] = 0
             if (DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features):
@@ -165,7 +167,9 @@ def handle_split_ac_mode_change(desired_state:dict, value:ModeEnum, supported_fe
             if (DeviceFeatureEnum.INTERNAL_HAS_TURBO_PROPERTY in supported_features):
                 desired_state["turbo"] = 0
                 desired_state["ECO"] = 0
-                desired_state["targetTemperature"] = 26
+            desired_state["targetTemperature"] = (
+                ((stored_data or {}).get("target_temperature") or {}).get("Heat") or {}
+            ).get("value", 26)
             if (DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features):
                 desired_state["eightAddHot"] = 0
             if (DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features):
