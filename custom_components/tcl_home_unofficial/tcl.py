@@ -9,6 +9,7 @@ import time
 
 import jwt
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.httpx_client import get_async_client
 
 _LOGGER = logging.getLogger(__name__)
@@ -166,9 +167,16 @@ class GetThingsResponseData:
 @dataclass
 class GetThingsResponse:
     def __init__(self, data: dict) -> None:
+        if not isinstance(data, dict):
+            raise ConfigEntryNotReady("Invalid get_things response: expected dict")
         self.code = getValue(data, ["code"])
         self.message = getValue(data, ["message"])
-        self.data = [GetThingsResponseData(item) for item in data["data"]]
+        things_data = data.get("data")
+        if not isinstance(things_data, list):
+            raise ConfigEntryNotReady(
+                f"TCL API get_things returned invalid data (code={self.code}, message={self.message})"
+            )
+        self.data = [GetThingsResponseData(item) for item in things_data]
 
     code: int
     message: str
