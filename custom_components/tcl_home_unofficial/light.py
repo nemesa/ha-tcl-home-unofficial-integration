@@ -80,6 +80,7 @@ class LightWithBrightesOnlyHandler(
     ) -> None:
         """Initialize the light."""
         TclEntityBase.__init__(self, coordinator, type, name, device)
+        self._attr_translation_key = DeviceFeatureEnum.LIGHT_AMBIENT
         self.light_feature = light_feature
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
             self._attr_brightness = self.device.data.ambient_light_brightness

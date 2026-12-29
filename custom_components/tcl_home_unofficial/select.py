@@ -2,7 +2,7 @@
 
 import logging
 
-from homeassistant.components.select import SelectEntity
+from homeassistant.components.select import SelectEntity, SelectEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -1162,6 +1162,11 @@ async def async_setup_entry(
                     type="UpAndDownAirSupplyVector",
                     name=get_SELECT_VERTICAL_DIRECTION_name(device),
                     icon_fn=lambda device: "mdi:swap-vertical",
+                    translation_key=(
+                        f"{DeviceFeatureEnum.SELECT_VERTICAL_DIRECTION}.freshAir"
+                        if device.device_type == DeviceTypeEnum.SPLIT_AC_FRESH_AIR
+                        else None
+                    ),
                 )
             )
 
@@ -1175,6 +1180,11 @@ async def async_setup_entry(
                     type="LeftAndRightAirSupplyVector",
                     name=get_SELECT_HORIZONTAL_DIRECTION_name(device),
                     icon_fn=lambda device: "mdi:swap-horizontal",
+                    translation_key=(
+                        f"{DeviceFeatureEnum.SELECT_HORIZONTAL_DIRECTION}.freshAir"
+                        if device.device_type == DeviceTypeEnum.SPLIT_AC_FRESH_AIR
+                        else None
+                    ),
                 )
             )
 
@@ -1221,6 +1231,7 @@ class SelectHandler(TclEntityBase, SelectEntity):
         name: str,
         deviceFeature: DeviceFeatureEnum,
         icon_fn: lambda device: str,
+        translation_key: str | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
 
@@ -1230,6 +1241,11 @@ class SelectHandler(TclEntityBase, SelectEntity):
             coordinator=coordinator,
             deviceFeature=deviceFeature,
             device=self.device,
+        )
+        key = translation_key if translation_key is not None else deviceFeature
+        self.entity_description = SelectEntityDescription(
+            key=key,
+            translation_key=key,
         )
 
         self._attr_current_option = self.iot_handler.current_state()

@@ -2,7 +2,12 @@
 
 import logging
 
-from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
+from homeassistant.components.number import (
+    NumberDeviceClass,
+    NumberEntity,
+    NumberEntityDescription,
+    NumberMode,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.const import UnitOfTemperature, PERCENTAGE
 from homeassistant.core import HomeAssistant
@@ -208,6 +213,7 @@ async def async_setup_entry(
                     hass=hass,
                     coordinator=coordinator,
                     device=device,
+                    deviceFeature=DeviceFeatureEnum.USER_CONFIG_SETTINGS_NATIVE_TEMP_STEP,
                     config_path="user_config.settings.native_temp_step",
                     name="Set Temp. Step",
                     min=0.5,
@@ -222,6 +228,7 @@ async def async_setup_entry(
                     hass=hass,
                     coordinator=coordinator,
                     device=device,
+                    deviceFeature=DeviceFeatureEnum.USER_CONFIG_SETTINGS_MAX_TEMP,
                     config_path="user_config.settings.max_temp",
                     name="Max Temp.",
                     min=10,
@@ -236,6 +243,7 @@ async def async_setup_entry(
                     hass=hass,
                     coordinator=coordinator,
                     device=device,
+                    deviceFeature=DeviceFeatureEnum.USER_CONFIG_SETTINGS_MIN_TEMP,
                     config_path="user_config.settings.min_temp",
                     name="Min Temp.",
                     min=10,
@@ -273,7 +281,10 @@ class TemperatureHandler(TclEntityBase, NumberEntity):
 
         self._attr_assumed_state = False
         self._attr_device_class = NumberDeviceClass.TEMPERATURE
-        self._attr_translation_key = None
+        self.entity_description = NumberEntityDescription(
+            key=deviceFeature,
+            translation_key=deviceFeature,
+        )
         self._attr_mode = NumberMode.BOX
         self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
         self._attr_native_value = self.current_value_fn(self.device)
@@ -333,7 +344,10 @@ class HumidityHandler(TclEntityBase, NumberEntity):
 
         self._attr_assumed_state = False
         self._attr_device_class = NumberDeviceClass.HUMIDITY
-        self._attr_translation_key = None
+        self.entity_description = NumberEntityDescription(
+            key=deviceFeature,
+            translation_key=deviceFeature,
+        )
         self._attr_mode = NumberMode.BOX
         self._attr_native_unit_of_measurement = PERCENTAGE
         self._attr_native_value = self.current_value_fn(self.device)
@@ -375,6 +389,7 @@ class ConfigTempNumberHandler(TclEntityBase, NumberEntity):
         device: Device,
         name: str,
         config_path: str,
+        deviceFeature: DeviceFeatureEnum,
         min:float,
         max:float,
         step:float
@@ -385,6 +400,10 @@ class ConfigTempNumberHandler(TclEntityBase, NumberEntity):
        
         self.config_path = config_path
         self._attr_entity_category = EntityCategory.CONFIG
+        self.entity_description = NumberEntityDescription(
+            key=deviceFeature,
+            translation_key=deviceFeature,
+        )
 
 
         self._attr_native_min_value = min

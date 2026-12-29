@@ -3,7 +3,11 @@
 import logging
 from typing import Any
 
-from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
+from homeassistant.components.switch import (
+    SwitchDeviceClass,
+    SwitchEntity,
+    SwitchEntityDescription,
+)
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -611,6 +615,7 @@ async def async_setup_entry(
                     hass=hass,
                     coordinator=coordinator,
                     device=device,
+                    deviceFeature=DeviceFeatureEnum.USER_CONFIG_BEHAVIOR_MEMORIZE_TEMP_BY_MODE,
                     config_path="user_config.behavior.memorize_temp_by_mode",
                     name="Save temp by mode",
                 )
@@ -625,6 +630,7 @@ async def async_setup_entry(
                     hass=hass,
                     coordinator=coordinator,
                     device=device,
+                    deviceFeature=DeviceFeatureEnum.USER_CONFIG_BEHAVIOR_MEMORIZE_FAN_SPEED_BY_MODE,
                     config_path="user_config.behavior.memorize_fan_speed_by_mode",
                     name="Save fan speed by mode",
                 )
@@ -639,6 +645,7 @@ async def async_setup_entry(
                     hass=hass,
                     coordinator=coordinator,
                     device=device,
+                    deviceFeature=DeviceFeatureEnum.USER_CONFIG_BEHAVIOR_SILENT_BEEP_WHEN_TURN_ON,
                     config_path="user_config.behavior.silent_beep_when_turn_on",
                     name="Silent beep when turn on",
                 )
@@ -653,6 +660,7 @@ async def async_setup_entry(
                     hass=hass,
                     coordinator=coordinator,
                     device=device,
+                    deviceFeature=DeviceFeatureEnum.USER_CONFIG_BEHAVIOR_MEMORIZE_HUMIDITY_BY_MODE,
                     config_path="user_config.behavior.memorize_humidity_by_mode",
                     name="Save humidity by mode",
                 )
@@ -681,6 +689,10 @@ class SwitchHandler(TclEntityBase, SwitchEntity):
             coordinator=coordinator,
             deviceFeature=deviceFeature,
             device=self.device,
+        )
+        self.entity_description = SwitchEntityDescription(
+            key=deviceFeature,
+            translation_key=deviceFeature,
         )
 
     @property
@@ -714,11 +726,16 @@ class ConfigSwitchHandler(TclEntityBase, SwitchEntity):
         device: Device,
         name: str,
         config_path: str,
+        deviceFeature: DeviceFeatureEnum,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, config_path, name, device)
         self.hass = hass
         self.config_path = config_path
         self._attr_entity_category = EntityCategory.CONFIG
+        self.entity_description = SwitchEntityDescription(
+            key=deviceFeature,
+            translation_key=deviceFeature,
+        )
 
     @property
     def device_class(self) -> str:
