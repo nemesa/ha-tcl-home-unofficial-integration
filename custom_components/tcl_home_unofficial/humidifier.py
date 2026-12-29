@@ -39,7 +39,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
 
     humidifiers = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         if DeviceFeatureEnum.HUMIDIFIER in device.supported_features:
             humidifiers.append(
                 DeHumidifierHandler(

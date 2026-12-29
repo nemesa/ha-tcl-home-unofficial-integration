@@ -25,7 +25,7 @@ async def async_setup_entry(
     """Set up the Binary Sensors."""
 
     sensors = []
-    for device in config_entry.non_implemented_devices:
+    for device in config_entry.runtime_data.non_implemented_devices:
         sensors.append(NotImplementedDeviceBinarySensor(device))
 
     async_add_entities(sensors)

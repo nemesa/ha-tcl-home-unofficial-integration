@@ -19,7 +19,6 @@ from .device import Device, get_device_storage, store_rn_prode_data
 from .device_types import is_implemented_by_integration
 from .device_rn_probe import fetch_and_parse_config
 from .data_storage import (
-    delete_internal_settings_file,
     delete_session_storage_file,
     delete_device_stored_file,
     get_internal_settings,
@@ -55,8 +54,8 @@ async def async_setup_entry(
     if configData.verbose_setup_logging:
         _LOGGER.info("Setup.async_setup_entry %s",sanitizeConfigData(configData))
 
-    config_entry.devices = []
-    config_entry.non_implemented_devices = []
+    devices: list[Device] = []
+    non_implemented_devices: list[Device] = []
 
     internal_settings = await internal_settings_setup(hass)
     if configData.verbose_setup_logging:
@@ -67,9 +66,6 @@ async def async_setup_entry(
         config_entry=config_entry,
         use_fakes=safe_get_value(internal_settings, "fake.use_fake_data", False)
     )
-    if configData.verbose_setup_logging:
-        _LOGGER.info("Setup.async_setup_entry session_manager.clear_storage")
-    await aws_iot.get_session_manager().clear_storage()
 
     if configData.verbose_setup_logging:
         _LOGGER.info("Setup.async_setup_entry aws_iot.async_init")
@@ -150,18 +146,22 @@ async def async_setup_entry(
             if configData.verbose_setup_logging:
                 _LOGGER.info("Setup.async_setup_entry found device:%s", device)
             device.storage = await get_device_storage(hass, device)
-            config_entry.devices.append(device)
+            devices.append(device)
         else:
-            config_entry.non_implemented_devices.append(device)
+            non_implemented_devices.append(device)
 
     # Initialise a listener for config flow options changes.
-    cancel_update_listener = config_entry.async_on_unload(
+    config_entry.async_on_unload(
         config_entry.add_update_listener(_async_update_listener)
     )
 
     coordinator = IotDeviceCoordinator(hass, config_entry, aws_iot)
     await coordinator.async_config_entry_first_refresh()
-    config_entry.runtime_data = RuntimeData(coordinator, cancel_update_listener)
+    config_entry.runtime_data = RuntimeData(
+        coordinator=coordinator,
+        devices=devices,
+        non_implemented_devices=non_implemented_devices,
+    )
 
     await hass.config_entries.async_forward_entry_setups(config_entry, _PLATFORMS)
 
@@ -170,15 +170,24 @@ async def async_setup_entry(
 
 async def async_unload_entry(hass: HomeAssistant, entry: New_NameConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, _PLATFORMS)
+    if unload_ok:
+        runtime_data = getattr(entry, "runtime_data", None)
+        coordinator = getattr(runtime_data, "coordinator", None)
+        aws_iot = getattr(coordinator, "aws_iot", None)
+        client = getattr(aws_iot, "client", None)
+        if client is not None and hasattr(client, "close"):
+            await hass.async_add_executor_job(client.close)
+    return unload_ok
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: New_NameConfigEntry) -> bool:
+async def async_remove_entry(hass: HomeAssistant, entry: New_NameConfigEntry) -> None:
     """Remove a config entry."""
-    for device in entry.devices:
+    runtime_data = getattr(entry, "runtime_data", None)
+    devices = getattr(runtime_data, "devices", None) or getattr(entry, "devices", None) or []
+    for device in devices:
         await delete_device_stored_file(hass, device.device_id)
-    await delete_internal_settings_file(hass)
-    await delete_session_storage_file(hass)
+    await delete_session_storage_file(hass, entry.entry_id)
 
 async def _async_update_listener(hass: HomeAssistant, config_entry: ConfigEntry):
     """Handle config options update.

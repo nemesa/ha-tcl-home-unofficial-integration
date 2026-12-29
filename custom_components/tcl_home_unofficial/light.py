@@ -43,7 +43,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
 
     lights = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         if DeviceFeatureEnum.LIGHT_AMBIENT in device.supported_features:
             lights.append(
                 LightWithBrightesOnlyHandler(
