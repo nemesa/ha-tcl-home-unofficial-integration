@@ -41,6 +41,7 @@ _PLATFORMS: list[Platform] = [
     Platform.HUMIDIFIER,
     Platform.TEXT,
     Platform.LIGHT,
+    Platform.FAN,
 ]
 
 _LOGGER = logging.getLogger(__name__)

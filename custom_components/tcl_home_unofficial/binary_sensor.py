@@ -29,22 +29,23 @@ async def async_setup_entry(
 
     sensors = []
     for device in config_entry.devices:
-        sensors.append(
-            DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
-                hass=hass,
-                coordinator=coordinator,
-                device=device,
-                type="IsOnline",
-                name="Is Online",
-                icon_fn=lambda device: (
-                    "mdi:cloud-check-outline"
-                    if device.is_online == 1
-                    else "mdi:cloud-cancel-outline"
-                ),
-                is_on_fn=lambda device: device.is_online,
-                is_available_fn=lambda device: True,
+        if DeviceFeatureEnum.SENSOR_IS_ONLINE in device.supported_features:
+            sensors.append(
+                DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
+                    hass=hass,
+                    coordinator=coordinator,
+                    device=device,
+                    type="IsOnline",
+                    name="Is Online",
+                    icon_fn=lambda device: (
+                        "mdi:cloud-check-outline"
+                        if device.is_online == 1
+                        else "mdi:cloud-cancel-outline"
+                    ),
+                    is_on_fn=lambda device: bool(device.is_online),
+                    is_available_fn=lambda device: True,
+                )
             )
-        )
         if (
             DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_WATER_BUCKET_FULL
             in device.supported_features
@@ -58,12 +59,34 @@ async def async_setup_entry(
                     name="Is Water Bucket Full",
                     icon_fn=lambda device: (
                         "mdi:bucket"
-                        if 5 in device.data.error_code
+                        if device and device.data and 5 in device.data.error_code
                         else "mdi:bucket-outline"
                     ),
-                    is_on_fn=lambda device: 5 in device.data.error_code,
+                    is_on_fn=lambda device: (
+                        5 in device.data.error_code
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
+
+    for device in config_entry.non_implemented_devices:
+        sensors.append(
+            DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
+                hass=hass,
+                coordinator=coordinator,
+                device=device,
+                type="IsOnline",
+                name="Is Online",
+                icon_fn=lambda device: (
+                    "mdi:cloud-check-outline"
+                    if device.is_online == 1
+                    else "mdi:cloud-cancel-outline"
+                ),
+                is_on_fn=lambda device: bool(device.is_online),
+                is_available_fn=lambda device: True,
+            )
+        )
 
     async_add_entities(sensors)
 
@@ -98,6 +121,8 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        if self.device is None:
+            return None
         new_state = self.is_on_fn(self.device)
         if self.type == "IsOnline" and new_state != self.prev_state:
             self.hass.async_create_task(self.coordinator.async_refresh())
@@ -131,6 +156,8 @@ class BinarySensorHandlerOccupancy(TclEntityBase, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        if self.device is None:
+            return None
         return self.is_on_fn(self.device)
 
 
