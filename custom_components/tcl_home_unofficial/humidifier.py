@@ -27,7 +27,9 @@ from .select import DesiredStateHandlerForSelect
 _LOGGER = logging.getLogger(__name__)
 
 
-def get_current_mode_fn(device: Device) -> str:    
+def get_current_mode_fn(device: Device) -> str | None:
+    if device is None or device.data is None:
+        return None
     return device.mode_value_to_enum_mapp.get(device.data.work_mode, DehumidifierModeEnum.DRY)
 
 async def async_setup_entry(
@@ -53,8 +55,12 @@ async def async_setup_entry(
                     humidity_set_feature=DeviceFeatureEnum.NUMBER_DEHUMIDIFIER_HUMIDITY,
                     is_on_fn=lambda device: (device and device.data and device.data.power_switch==1),
                     current_mode_fn= lambda device: get_current_mode_fn(device),
-                    current_humidity_fn=lambda device: device.data.env_humidity,
-                    target_humidity_fn=lambda device: device.data.humidity,
+                    current_humidity_fn=lambda device: (
+                        device.data.env_humidity if device and device.data else None
+                    ),
+                    target_humidity_fn=lambda device: (
+                        device.data.humidity if device and device.data else None
+                    ),
                     options_mode=[map_mode_to_humidifier_mode(e) for e in device.get_supported_modes()],
                 )
             )
@@ -159,13 +165,16 @@ class DeHumidifierHandler(TclEntityBase, HumidifierEntity):
             self._attr_available_modes = options_mode
         
         
-        self._attr_mode = map_mode_to_humidifier_mode(self.current_mode_fn(device))
+        mode = self.current_mode_fn(device)
+        self._attr_mode = (
+            map_mode_to_humidifier_mode(mode) if mode is not None else None
+        )
         self._attr_target_humidity =self.target_humidity_fn(device)
         self._attr_current_humidity = self.current_humidity_fn(device)        
         self._attr_device_class = HumidifierDeviceClass.DEHUMIDIFIER
 
     def refresh_device(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler_power.refreshDevice(self.device)
         self.iot_handler_humidity.refreshDevice(self.device)
         self.iot_handler_mode.refreshDevice(self.device)

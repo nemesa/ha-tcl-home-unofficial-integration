@@ -96,7 +96,9 @@ class DesiredStateHandlerForSelect:
             case DeviceFeatureEnum.SELECT_WORK_MODE:
                 return await self.SELECT_WORK_MODE(value=value)
 
-    def current_state(self) -> str:
+    def current_state(self) -> str | None:
+        if self.device is None or self.device.data is None:
+            return None
         match self.deviceFeature:
             case DeviceFeatureEnum.SELECT_SLEEP_MODE:
                 return getSleepMode(self.device.data.sleep)
@@ -806,9 +808,13 @@ def get_SELECT_HORIZONTAL_DIRECTION_name(device: Device) -> str:
 
 
 def get_SELECT_PORTABLE_WIND_SPEED_options(device: Device) -> list[str] | None:
+    if device is None:
+        return []
     all = [PortableWindSeedEnum.LOW, PortableWindSeedEnum.HIGH]
     if DeviceFeatureEnum.MODE_AC_AUTO in device.supported_features:
         all.append(PortableWindSeedEnum.AUTO)
+    if device.data is None:
+        return all
 
     current_mode = device.mode_value_to_enum_mapp.get(
         device.data.work_mode, ModeEnum.COOL
@@ -825,6 +831,8 @@ def get_SELECT_PORTABLE_WIND_SPEED_options(device: Device) -> list[str] | None:
 
 
 def get_SELECT_PORTABLE_WIND_4VALUE_SPEED_options(device: Device) -> list[str] | None:
+    if device is None:
+        return []
     all = [
         PortableWind4ValueSeedEnum.LOW,
         PortableWind4ValueSeedEnum.MEDIUM,
@@ -832,6 +840,8 @@ def get_SELECT_PORTABLE_WIND_4VALUE_SPEED_options(device: Device) -> list[str] |
     ]
     if DeviceFeatureEnum.MODE_AC_AUTO in device.supported_features:
         all.append(PortableWind4ValueSeedEnum.AUTO)
+    if device.data is None:
+        return all
 
     current_mode = device.mode_value_to_enum_mapp.get(
         device.data.work_mode, ModeEnum.COOL
@@ -851,7 +861,9 @@ def get_SELECT_PORTABLE_WIND_4VALUE_SPEED_options(device: Device) -> list[str] |
     return all
 
 
-def get_SELECT_SLEEP_MODE_available_fn(device: Device) -> str:
+def get_SELECT_SLEEP_MODE_available_fn(device: Device) -> bool:
+    if device is None or device.data is None:
+        return False
     mode = device.mode_value_to_enum_mapp.get(
         device.data.work_mode,
         (
@@ -875,12 +887,16 @@ def get_SELECT_FRESH_AIR_available_fn(device: Device) -> str:
     return False
 
 
-def get_SELECT_WIND_SPEED_available_fn(device: Device) -> str:
+def get_SELECT_WIND_SPEED_available_fn(device: Device) -> bool:
+    if device is None or device.data is None:
+        return False
     mode = device.mode_value_to_enum_mapp.get(device.data.work_mode, ModeEnum.AUTO)
     return mode != ModeEnum.DEHUMIDIFICATION
 
 
-def get_AIR_PURIFIER_BREEVA_FAN_WIND_SPEED_available_fn(device: Device) -> str:
+def get_AIR_PURIFIER_BREEVA_FAN_WIND_SPEED_available_fn(device: Device) -> str | bool:
+    if device is None or device.data is None:
+        return False
     _LOGGER.info(
         "Checking wind_speed for device %s: %s", device.device_id, device.data.wind_speed
     )
@@ -891,7 +907,9 @@ def get_AIR_PURIFIER_BREEVA_FAN_WIND_SPEED_available_fn(device: Device) -> str:
     return wind_speed
 
 
-def get_WORK_MODE_available_fn(device: Device) -> str:
+def get_WORK_MODE_available_fn(device: Device) -> str | bool:
+    if device is None or device.data is None:
+        return False
     _LOGGER.info(
         "Checking work_mode for device %s: %s", device.device_id, device.data.work_mode
     )
@@ -902,28 +920,32 @@ def get_WORK_MODE_available_fn(device: Device) -> str:
     return mode
 
 
-def get_SELECT_PORTABLE_WIND_SPEED_available_fn(device: Device) -> str:
+def get_SELECT_PORTABLE_WIND_SPEED_available_fn(device: Device) -> bool:
+    if device is None or device.data is None:
+        return False
     if DeviceFeatureEnum.MODE_AC_AUTO in device.supported_features:
-        return device and device.data and device.data.sleep != 1
+        return device.data.sleep != 1
     else:
         current_mode = device.mode_value_to_enum_mapp.get(
             device.data.work_mode, ModeEnum.COOL
         )
         if current_mode == ModeEnum.DEHUMIDIFICATION:
             return False
-        return device and device.data and device.data.sleep != 1
+        return device.data.sleep != 1
 
 
-def get_SELECT_PORTABLE_WIND_4VALUE_SPEED_available_fn(device: Device) -> str:
+def get_SELECT_PORTABLE_WIND_4VALUE_SPEED_available_fn(device: Device) -> bool:
+    if device is None or device.data is None:
+        return False
     if DeviceFeatureEnum.MODE_AC_AUTO in device.supported_features:
-        return device and device.data and device.data.sleep != 1
+        return device.data.sleep != 1
     else:
         current_mode = device.mode_value_to_enum_mapp.get(
             device.data.work_mode, ModeEnum.COOL
         )
         if current_mode == ModeEnum.DEHUMIDIFICATION:
             return False
-        return device and device.data and device.data.sleep != 1
+        return device.data.sleep != 1
 
 
 async def async_setup_entry(
@@ -1241,7 +1263,7 @@ class SelectHandler(TclEntityBase, SelectEntity):
 
     @property
     def state(self):
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
         return self.iot_handler.current_state()
 
@@ -1284,6 +1306,6 @@ class DynamicSelectHandler(SelectHandler, SelectEntity):
 
     @property
     def available(self) -> bool:
-        if self.device.is_online:
+        if self.device is not None and self.device.is_online:
             return self.available_fn(self.device)
         return False
