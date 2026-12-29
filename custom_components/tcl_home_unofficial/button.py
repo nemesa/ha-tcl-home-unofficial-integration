@@ -174,8 +174,9 @@ class Reload_Button(TclNonPollingEntityBase, ButtonEntity):
         if power_consumption_data_enabled or work_time_data_enabled:        
             device_id=self.device.device_id
             storage_data=await get_stored_data(self.hass, device_id)        
-            storage_data, need_save= safe_set_value(storage_data, "non_user_config.power_consumption.last_response.timestamp", 1759400000, True)            
-            storage_data, need_save= safe_set_value(storage_data, "non_user_config.work_time.last_response.timestamp", 1759400000, True)          
+            storage_data, need_save = safe_set_value(storage_data, "non_user_config.power_consumption.last_response.timestamp", 1759400000, True)
+            storage_data, changed = safe_set_value(storage_data, "non_user_config.work_time.last_response.timestamp", 1759400000, True)
+            need_save = need_save or changed
             if need_save:
                 self.device.storage= await set_stored_data(self.hass, device_id, storage_data)
         await self.coordinator.async_refresh()
@@ -236,8 +237,9 @@ class Reset_Has_Power_Consumption_Button(TclNonPollingEntityBase, ButtonEntity):
 
     async def async_press(self) -> None:        
         storage_data=await get_stored_data(self.hass, self.device.device_id)        
-        storage_data, need_save= safe_set_value(storage_data, "non_user_config.power_consumption.init_done", False, True)      
-        storage_data, need_save= safe_set_value(storage_data, "non_user_config.power_consumption.enabled", True, True)            
+        storage_data, need_save = safe_set_value(storage_data, "non_user_config.power_consumption.init_done", False, True)
+        storage_data, changed = safe_set_value(storage_data, "non_user_config.power_consumption.enabled", True, True)
+        need_save = need_save or changed
         if need_save:
             await set_stored_data(self.hass, self.device.device_id, storage_data)
             await self.coordinator.async_refresh()
@@ -266,8 +268,9 @@ class Reset_Has_Work_Time_Button(TclNonPollingEntityBase, ButtonEntity):
 
     async def async_press(self) -> None:
         storage_data=await get_stored_data(self.hass, self.device.device_id)                
-        storage_data, need_save= safe_set_value(storage_data, "non_user_config.work_time.init_done", False, True)            
-        storage_data, need_save= safe_set_value(storage_data, "non_user_config.work_time.enabled", True, True)            
+        storage_data, need_save = safe_set_value(storage_data, "non_user_config.work_time.init_done", False, True)
+        storage_data, changed = safe_set_value(storage_data, "non_user_config.work_time.enabled", True, True)
+        need_save = need_save or changed
         if need_save:  
             await set_stored_data(self.hass, self.device.device_id, storage_data)
             await self.coordinator.async_refresh()

@@ -74,7 +74,8 @@ async def get_stored_breeva_data(
         stored_data = {}
         need_save = True
 
-    stored_data, need_save = setup_common_init_values(stored_data)
+    stored_data, changed = setup_common_init_values(stored_data)
+    need_save = need_save or changed
     if need_save:
         await set_stored_data(hass, device_id, stored_data)
     return stored_data

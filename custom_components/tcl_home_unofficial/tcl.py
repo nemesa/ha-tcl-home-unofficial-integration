@@ -6,6 +6,7 @@ import logging
 import random
 import string
 import time
+from typing import Any
 
 import jwt
 from homeassistant.core import HomeAssistant
@@ -33,6 +34,21 @@ def safeGetValue(data: dict, keys: list[str], defaultValue) -> str:
         value = defaultValue
 
     return value
+
+
+def to_json_safe(obj: Any) -> Any:
+    """Recursively convert dataclass or custom response objects to JSON-serializable values."""
+    if obj is None or isinstance(obj, (bool, int, float, str)):
+        return obj
+    if isinstance(obj, dict):
+        return {k: to_json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [to_json_safe(item) for item in obj]
+    if hasattr(obj, "to_dict") and callable(obj.to_dict):
+        return obj.to_dict()
+    if hasattr(obj, "__dict__"):
+        return {k: to_json_safe(v) for k, v in vars(obj).items()}
+    return obj
 
 @dataclass
 class DoAccountAuthResponseUser:
@@ -700,7 +716,7 @@ def check_if_jwt_expired(
         return is_expired
     except Exception as e:
         _LOGGER.error("Error decoding JWT token: %s", e)
-        return ""
+        return True
 
 
 def check_if_expired(exp) -> bool:

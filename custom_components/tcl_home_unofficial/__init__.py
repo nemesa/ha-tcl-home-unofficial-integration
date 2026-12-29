@@ -117,7 +117,8 @@ async def async_setup_entry(
                 _LOGGER.info("_init_.power_consumption check - %s",response.message)
                         
             storage_data, need_save = safe_set_value(storage_data, "non_user_config.power_consumption.init_done", True,True)
-            storage_data, need_save = safe_set_value(storage_data, "non_user_config.power_consumption.enabled", True if response.code==0 else False, True)
+            storage_data, changed = safe_set_value(storage_data, "non_user_config.power_consumption.enabled", True if response.code==0 else False, True)
+            need_save = need_save or changed
             if need_save:
                 storage_data=await set_stored_data(hass, device_id, storage_data)
             
@@ -131,7 +132,8 @@ async def async_setup_entry(
                 _LOGGER.info("_init_.work_time_data_enabled check - %s",response.message)
                 
             storage_data, need_save = safe_set_value(storage_data, "non_user_config.work_time.init_done", True,True)
-            storage_data, need_save = safe_set_value(storage_data, "non_user_config.work_time.enabled", True if response.code==0 else False, True)
+            storage_data, changed = safe_set_value(storage_data, "non_user_config.work_time.enabled", True if response.code==0 else False, True)
+            need_save = need_save or changed
             if need_save:
                 storage_data= await set_stored_data(hass, device_id, storage_data)
 
@@ -202,8 +204,10 @@ async def internal_settings_setup(hass: HomeAssistant):
         stored_data = {}
         need_save = True
 
-    stored_data, need_save = safe_set_value(stored_data, "fake.use_fake_data", False, overwrite_if_exists=False)
-    stored_data, need_save = safe_set_value(stored_data, "fake.data", {}, overwrite_if_exists=False)    
+    stored_data, changed = safe_set_value(stored_data, "fake.use_fake_data", False, overwrite_if_exists=False)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "fake.data", {}, overwrite_if_exists=False)
+    need_save = need_save or changed
     if need_save:
         await set_internal_settings(hass, stored_data)
     return stored_data
