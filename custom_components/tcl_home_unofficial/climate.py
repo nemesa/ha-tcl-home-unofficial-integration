@@ -54,7 +54,9 @@ def get_fan_speed_feature(device: Device) -> str:
     return DeviceFeatureEnum.SELECT_WIND_SPEED
 
 
-def get_current_fan_speed_fn(device: Device) -> str:
+def get_current_fan_speed_fn(device: Device) -> str | None:
+    if device is None or device.data is None:
+        return None
     if DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in device.supported_features:
         return getWindSeed7Gear(device.data.wind_speed_7_gear)
     if DeviceFeatureEnum.SELECT_WINDOW_AS_WIND_SPEED in device.supported_features:
@@ -90,8 +92,10 @@ def get_horizonta_air_direction_feature(device: Device) -> str:
     return None
 
 
-def get_current_mode_fn(device: Device) -> str:
-    if device and device.data and device.data.power_switch == 0:
+def get_current_mode_fn(device: Device) -> str | None:
+    if device is None or device.data is None:
+        return None
+    if device.data.power_switch == 0:
         return "OFF"
     return device.mode_value_to_enum_mapp.get(device.data.work_mode, ModeEnum.AUTO)
 
@@ -130,14 +134,22 @@ async def async_setup_entry(
                     current_fan_speed_fn=lambda device: get_current_fan_speed_fn(
                         device
                     ),
-                    current_mode_fn=lambda device: map_mode_to_hvac_mode(
-                        get_current_mode_fn(device)
+                    current_mode_fn=lambda device: (
+                        map_mode_to_hvac_mode(get_current_mode_fn(device))
+                        if device and device.data
+                        else None
                     ),
-                    current_vertical_air_direction_fn=lambda device: getUpAndDownAirSupplyVector(
-                        device.data.vertical_direction
+                    current_vertical_air_direction_fn=lambda device: (
+                        getUpAndDownAirSupplyVector(device.data.vertical_direction)
+                        if device and device.data
+                        else None
                     ),
-                    current_horizontal_air_direction_fn=lambda device: getLeftAndRightAirSupplyVector(
-                        device.data.horizontal_direction
+                    current_horizontal_air_direction_fn=lambda device: (
+                        getLeftAndRightAirSupplyVector(
+                            device.data.horizontal_direction
+                        )
+                        if device and device.data
+                        else None
                     ),
                     options_fan_speed=get_options_fan_speed(device),
                     options_mode=[
@@ -149,8 +161,16 @@ async def async_setup_entry(
                     options_horizontal_air_direction=[
                         e.value for e in LeftAndRightAirSupplyVectorEnum
                     ],
-                    current_target_temp_fn=lambda device: device.data.target_temperature,
-                    current_temp_fn=lambda device: device.data.current_temperature,
+                    current_target_temp_fn=lambda device: (
+                        device.data.target_temperature
+                        if device and device.data
+                        else None
+                    ),
+                    current_temp_fn=lambda device: (
+                        device.data.current_temperature
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
 
@@ -314,7 +334,7 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         self._attr_target_temperature_step = safe_get_value(self.device.storage,"user_config.settings.native_temp_step",1)                
 
     def refresh_device(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler_mode.refreshDevice(self.device)
         self.iot_handler_temp.refreshDevice(self.device)
         self.iot_handler_wind_speed.refreshDevice(self.device)
@@ -325,14 +345,16 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
             self.iot_handler_horizontal_air_direction.refreshDevice(self.device)
 
     @property
-    def current_temperature(self) -> float:
+    def current_temperature(self) -> float | None:
         self.refresh_device()
-        return float(self.current_temp_fn(self.device))
+        val = self.current_temp_fn(self.device)
+        return float(val) if val is not None else None
 
     @property
     def target_temperature(self) -> float | None:
         self.refresh_device()
-        return float(self.current_target_temp_fn(self.device))
+        val = self.current_target_temp_fn(self.device)
+        return float(val) if val is not None else None
 
     @property
     def hvac_mode(self) -> HVACMode:

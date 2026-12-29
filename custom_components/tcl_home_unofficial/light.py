@@ -82,24 +82,34 @@ class LightWithBrightesOnlyHandler(
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.light_feature = light_feature
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
-            self._attr_brightness = self.device.data.ambient_light_brightness
-            self._attr_is_on = self.device.data.ambient_light_power_switch
+            if self.device is not None and self.device.data is not None:
+                self._attr_brightness = self.device.data.ambient_light_brightness
+                self._attr_is_on = self.device.data.ambient_light_power_switch
+            else:
+                self._attr_brightness = None
+                self._attr_is_on = None
             self._attr_color_mode = ColorMode.BRIGHTNESS
             self._attr_supported_color_modes = {ColorMode.BRIGHTNESS}
 
     @property
     def brightness(self) -> int | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        if self.device is None or self.device.data is None:
+            return None
         brightness = 0
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
             brightness = self.device.data.ambient_light_brightness
+            if brightness is None:
+                return None
             # convert brightnes 0-100 % to HA 0-255
             brightness = 255 if brightness == 100 else floor(brightness * 255 / 99.0)
         return int(brightness)
 
     @property
-    def is_on(self) -> int | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+    def is_on(self) -> bool | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        if self.device is None or self.device.data is None:
+            return None
         is_on = 0
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
             is_on = self.device.data.ambient_light_power_switch
@@ -114,7 +124,7 @@ class LightWithBrightesOnlyHandler(
 
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
             # convert HA 0-255 brightnes to 0-100 %
-            brightness = int(floor(self._attr_brightness * 100 / 255.0))
+            brightness = int(floor((self._attr_brightness or 0) * 100 / 255.0))
             desired_state = {
                 "ambientLight": {
                     "powerSwitch": 1,
@@ -122,7 +132,7 @@ class LightWithBrightesOnlyHandler(
                 }
             }
             await self.coordinator.get_aws_iot().async_set_desired_state(
-                self.device.device_id, desired_state
+                self._device_id, desired_state
             )
         await self.coordinator.async_refresh()
 
@@ -133,6 +143,6 @@ class LightWithBrightesOnlyHandler(
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
             desired_state = {"ambientLight": {"powerSwitch": 0}}
             await self.coordinator.get_aws_iot().async_set_desired_state(
-                self.device.device_id, desired_state
+                self._device_id, desired_state
             )
         await self.coordinator.async_refresh()

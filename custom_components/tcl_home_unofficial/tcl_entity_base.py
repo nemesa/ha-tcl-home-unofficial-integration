@@ -16,6 +16,7 @@ class TclEntityBase(CoordinatorEntity):
     ) -> None:
         super().__init__(coordinator)
         self.device = device
+        self._device_id = device.device_id
         self.type = type
         self._name = name
         self._attr_has_entity_name = True
@@ -23,7 +24,7 @@ class TclEntityBase(CoordinatorEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.async_write_ha_state()
 
     @property
@@ -31,7 +32,9 @@ class TclEntityBase(CoordinatorEntity):
         return self._attr_unique_id
 
     @property
-    def device_info(self) -> DeviceInfo:
+    def device_info(self) -> DeviceInfo | None:
+        if self.device is None:
+            return None
         return toDeviceInfo(self.device)
 
     @property
@@ -44,6 +47,8 @@ class TclEntityBase(CoordinatorEntity):
 
     @property
     def available(self) -> bool:
+        if self.device is None:
+            return False
         return self.device.is_online == 1
 
 
@@ -51,6 +56,7 @@ class TclNonPollingEntityBase(Entity):
     def __init__(self, type: str, name: str, device: Device) -> None:
         super().__init__()
         self.device = device
+        self._device_id = device.device_id
         self.type = type
         self._name = name
         self._attr_has_entity_name = True
@@ -61,7 +67,9 @@ class TclNonPollingEntityBase(Entity):
         return self._attr_unique_id
 
     @property
-    def device_info(self) -> DeviceInfo:
+    def device_info(self) -> DeviceInfo | None:
+        if self.device is None:
+            return None
         return toDeviceInfo(self.device)
 
     @property

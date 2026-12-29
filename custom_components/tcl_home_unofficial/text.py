@@ -75,7 +75,9 @@ async def async_setup_entry(
                 type="diag.error_codes_array",
                 name="Error Codes",
                 device=device,
-                value_function=lambda device: device.data.error_code,
+                value_function=lambda device: (
+                    device.data.error_code if device and device.data else None
+                ),
                 enabled=True,
             )
         )
@@ -232,7 +234,9 @@ class TextOutEntity(TclEntityBase, TextEntity):
         self._attr_mode = TextMode.TEXT
         self._attr_native_max = 2000
         self._attr_native_min = 0
-        self._attr_native_value = value_function(device)
+        self._attr_native_value = (
+            value_function(device) if device is not None else None
+        )
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self.counter = 0
         self.selfDiagnostics = SelfDiagnostics(hass=hass, device_id=device.device_id)
@@ -241,10 +245,14 @@ class TextOutEntity(TclEntityBase, TextEntity):
 
     @property
     def native_value(self) -> str | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        if self.device is None:
+            return None
         return self.value_function(self.device)
 
    
     async def async_set_value(self, value: str) -> None:
-        self._attr_native_value = self.value_function(self.device)
+        self._attr_native_value = (
+            self.value_function(self.device) if self.device is not None else None
+        )
                 

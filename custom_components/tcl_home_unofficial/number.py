@@ -133,16 +133,35 @@ class DesiredStateHandlerForNumber:
 
 
 def is_allowed(device: Device) -> bool:
+    if device is None:
+        return False
     if device.device_type == DeviceTypeEnum.PORTABLE_AC:
+        if device.data is None:
+            return False
         return (
             device.mode_value_to_enum_mapp.get(device.data.work_mode, ModeEnum.AUTO)
             == ModeEnum.COOL
         )
     else:
         if DeviceFeatureEnum.SWITCH_8_C_HEATING in device.supported_features:
-            if device and device.data and device.data.eight_add_hot == 1:
+            if device.data and device.data.eight_add_hot == 1:
                 return False
         return True
+
+
+def _get_target_temperature(device: Device) -> int | float | None:
+    if (
+        device is None
+        or device.data is None
+        or device.data.target_temperature is None
+    ):
+        return None
+    if (
+        DeviceFeatureEnum.NUMBER_TARGET_TEMPERATURE_ALLOW_HALF_DIGITS
+        in device.supported_features
+    ):
+        return float(device.data.target_temperature)
+    return int(device.data.target_temperature)
 
 
 async def async_setup_entry(
@@ -165,12 +184,7 @@ async def async_setup_entry(
                     name="Set Target Temperature",
                     type="SetTargetTemperature",
                     available_fn=lambda device: is_allowed(device),
-                    current_value_fn=lambda device: float(
-                        device.data.target_temperature
-                    )
-                    if DeviceFeatureEnum.NUMBER_TARGET_TEMPERATURE_ALLOW_HALF_DIGITS
-                    in device.supported_features
-                    else int(device.data.target_temperature),
+                    current_value_fn=lambda device: _get_target_temperature(device),
                 )
             )
 
@@ -184,7 +198,7 @@ async def async_setup_entry(
                     name="Set Target Temperature",
                     type="SetTargetDegree",
                     available_fn=lambda device: is_allowed(device),
-                    current_value_fn=lambda device: float(device.data.target_temperature) if DeviceFeatureEnum.NUMBER_TARGET_TEMPERATURE_ALLOW_HALF_DIGITS in device.supported_features else int(device.data.target_temperature),
+                    current_value_fn=lambda device: _get_target_temperature(device),
                 )
             )
             
@@ -198,7 +212,9 @@ async def async_setup_entry(
                     name="Set Target Humidity",
                     type="SetDehumidifierHumidity",
                     available_fn=lambda device: is_allowed(device),
-                    current_value_fn=lambda device: device.data.humidity
+                    current_value_fn=lambda device: (
+                        device.data.humidity if device and device.data else None
+                    ),
                 )
             )
         
@@ -284,7 +300,7 @@ class TemperatureHandler(TclEntityBase, NumberEntity):
 
     @property
     def available(self) -> bool:
-        if self.device.is_online:
+        if self.device is not None and self.device.is_online:
             return self.available_fn(self.device)
         return False
 
@@ -293,15 +309,17 @@ class TemperatureHandler(TclEntityBase, NumberEntity):
         return NumberDeviceClass.TEMPERATURE
 
     @property
-    def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+    def native_value(self) -> int | float | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
         return self.current_value_fn(self.device)
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
+        if self.device is None:
+            return
         await self.iot_handler.call_set_number(value)
         await self.iot_handler.store_target_temp(value)
         await self.coordinator.async_refresh()
@@ -344,7 +362,7 @@ class HumidityHandler(TclEntityBase, NumberEntity):
 
     @property
     def available(self) -> bool:
-        if self.device.is_online:
+        if self.device is not None and self.device.is_online:
             return self.available_fn(self.device)
         return False
 
@@ -353,15 +371,17 @@ class HumidityHandler(TclEntityBase, NumberEntity):
         return NumberDeviceClass.HUMIDITY
 
     @property
-    def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+    def native_value(self) -> int | float | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
         return self.current_value_fn(self.device)
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
+        if self.device is None:
+            return
         await self.iot_handler.call_set_number(value)
         await self.iot_handler.store_humidity(value)
         await self.coordinator.async_refresh()
@@ -401,7 +421,9 @@ class ConfigTempNumberHandler(TclEntityBase, NumberEntity):
         return NumberDeviceClass.TEMPERATURE
 
     @property
-    def native_value(self) -> int | float:
+    def native_value(self) -> int | float | None:
+        if self.device is None:
+            return None
         # self.device = self.coordinator.get_device_by_id(self.device.device_id)
         # stored_data=await get_device_storage(self.hass,self.device)
         if self.config_path=="user_config.settings.min_temp":
@@ -414,7 +436,9 @@ class ConfigTempNumberHandler(TclEntityBase, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        if self.device is None:
+            return
 
         storage_data, need_save = safe_set_value(
             self.device.storage, self.config_path, value, overwrite_if_exists=True

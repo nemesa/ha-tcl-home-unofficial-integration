@@ -85,7 +85,9 @@ async def async_setup_entry(
                     icon_fn=lambda device: "mdi:cancel"
                     if device and device.data and device.data.self_clean == 1
                     else "mdi:broom",
-                    value_fn=lambda device: device.data.self_clean,
+                    value_fn=lambda device: (
+                        device.data.self_clean if device and device.data else None
+                    ),
                 )
             )
 
@@ -125,7 +127,7 @@ class ButtonHandler(TclEntityBase, ButtonEntity):
 
     @property
     def name(self) -> str:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
 
         return self.name_fn(self.device)
@@ -136,14 +138,16 @@ class ButtonHandler(TclEntityBase, ButtonEntity):
 
     @property
     def icon(self):
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
 
         return self.icon_fn(self.device)
 
     async def async_press(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.device = self.coordinator.get_device_by_id(self._device_id)
         self.iot_handler.refreshDevice(self.device)
+        if self.device is None:
+            return
 
         if self.value_fn(self.device) == 1:
             await self.iot_handler.call_button(0)

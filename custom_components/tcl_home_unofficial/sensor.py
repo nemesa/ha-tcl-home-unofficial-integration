@@ -27,7 +27,11 @@ async def async_setup_entry(
                     device=device,
                     type="CurrentTemperature",
                     name="Current Temperature",
-                    value_fn=lambda device: device.data.current_temperature,
+                    value_fn=lambda device: (
+                        device.data.current_temperature
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_INTERNAL_UNIT_COIL_TEMPERATURE in device.supported_features:
@@ -37,7 +41,11 @@ async def async_setup_entry(
                     device=device,
                     type="InternalUnitCoilTemperature",
                     name="Internal Unit Coil Temperature",
-                    value_fn=lambda device: device.data.internal_unit_coil_temperature,
+                    value_fn=lambda device: (
+                        device.data.internal_unit_coil_temperature
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_COIL_TEMPERATURE in device.supported_features:
@@ -47,7 +55,11 @@ async def async_setup_entry(
                     device=device,
                     type="ExternalUnitCoilTemperature",
                     name="External Unit Coil Temperature",
-                    value_fn=lambda device: device.data.external_unit_coil_temperature,
+                    value_fn=lambda device: (
+                        device.data.external_unit_coil_temperature
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_TEMPERATURE in device.supported_features:
@@ -57,7 +69,11 @@ async def async_setup_entry(
                     device=device,
                     type="ExternalUnitTemperature",
                     name="External Unit Temperature",
-                    value_fn=lambda device: device.data.external_unit_temperature,
+                    value_fn=lambda device: (
+                        device.data.external_unit_temperature
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_EXHAUST_TEMPERATURE in device.supported_features:
@@ -67,7 +83,11 @@ async def async_setup_entry(
                     device=device,
                     type="ExternalUnitExhaustTemperature",
                     name="External Unit Exhaust Temperature",
-                    value_fn=lambda device: device.data.external_unit_exhaust_temperature,
+                    value_fn=lambda device: (
+                        device.data.external_unit_exhaust_temperature
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_ENV_HUMIDITY in device.supported_features:
@@ -77,7 +97,9 @@ async def async_setup_entry(
                     device=device,
                     type="DehumidifierEnvHumidity",
                     name="Environment Humidity",
-                    value_fn=lambda device: device.data.env_humidity,
+                    value_fn=lambda device: (
+                        device.data.env_humidity if device and device.data else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_FRESH_AIR_TVOC in device.supported_features:
@@ -87,7 +109,9 @@ async def async_setup_entry(
                     device=device,
                     type="TVOC.Value",
                     name="TVOC Value",
-                    value_fn=lambda device: device.data.tvoc_value,
+                    value_fn=lambda device: (
+                        device.data.tvoc_value if device and device.data else None
+                    ),
                 )
             )
             sensors.append(
@@ -100,7 +124,9 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
                     native_unit_of_measurement="",
-                    value_fn=lambda device: device.data.tvoc_level,
+                    value_fn=lambda device: (
+                        device.data.tvoc_level if device and device.data else None
+                    ),
                 )
             )
         
@@ -111,7 +137,11 @@ async def async_setup_entry(
                     device=device,
                     type="SplitAC.TVOC.Value",
                     name="TVOC Value",
-                    value_fn=lambda device: device.data.sensor_TVOC_value,
+                    value_fn=lambda device: (
+                        device.data.sensor_TVOC_value
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         
@@ -126,7 +156,11 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
                     native_unit_of_measurement="",
-                    value_fn=lambda device: device.data.sensor_TVOC_level,
+                    value_fn=lambda device: (
+                        device.data.sensor_TVOC_level
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
 
@@ -141,7 +175,11 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
                     native_unit_of_measurement="",
-                    value_fn=lambda device: device.data.pm25_sensor_level,
+                    value_fn=lambda device: (
+                        device.data.pm25_sensor_level
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_VOC_SENSOR_LEVEL in device.supported_features:            
@@ -155,7 +193,11 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
                     native_unit_of_measurement="",
-                    value_fn=lambda device: device.data.voc_sensor_level,
+                    value_fn=lambda device: (
+                        device.data.voc_sensor_level
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_POWER_CONSUMPTION_DAILY in device.supported_features:
@@ -165,7 +207,14 @@ async def async_setup_entry(
                     device=device,
                     type="TodayEnergyConsumption",
                     name="Today Energy Consumption",
-                    value_fn=lambda device: round(device.extra_tcl_data.get("today_total_electricity",0),2),
+                    value_fn=lambda device: (
+                        round(
+                            device.extra_tcl_data.get("today_total_electricity") or 0,
+                            2,
+                        )
+                        if device and device.extra_tcl_data
+                        else None
+                    ),
                 )
             )
             sensors.append(
@@ -174,7 +223,15 @@ async def async_setup_entry(
                     device=device,
                     type="YesterdayEnergyConsumption",
                     name="Yesterday Energy Consumption",
-                    value_fn=lambda device: round(device.extra_tcl_data.get("yesterday_total_electricity",0),2),
+                    value_fn=lambda device: (
+                        round(
+                            device.extra_tcl_data.get("yesterday_total_electricity")
+                            or 0,
+                            2,
+                        )
+                        if device and device.extra_tcl_data
+                        else None
+                    ),
                 )
             )
         if DeviceFeatureEnum.SENSOR_WORK_TIME_DAILY in device.supported_features:            
@@ -188,7 +245,14 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.TOTAL_INCREASING,
                     native_unit_of_measurement=UnitOfTime.HOURS,
                     icon_fn=lambda device: "mdi:clock-time-eight-outline",
-                    value_fn=lambda device: round((device.extra_tcl_data.get("today_work_time",0)/60),2),
+                    value_fn=lambda device: (
+                        round(
+                            (device.extra_tcl_data.get("today_work_time") or 0) / 60,
+                            2,
+                        )
+                        if device and device.extra_tcl_data
+                        else None
+                    ),
                 )
             )
             sensors.append(
@@ -201,7 +265,15 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.TOTAL_INCREASING,
                     native_unit_of_measurement=UnitOfTime.HOURS,
                     icon_fn=lambda device: "mdi:clock-time-eight-outline",
-                    value_fn=lambda device: round((device.extra_tcl_data.get("yesterday_work_time",0)/60),2),
+                    value_fn=lambda device: (
+                        round(
+                            (device.extra_tcl_data.get("yesterday_work_time") or 0)
+                            / 60,
+                            2,
+                        )
+                        if device and device.extra_tcl_data
+                        else None
+                    ),
                 )
             )
 
@@ -216,7 +288,9 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.MEASUREMENT,
                     native_unit_of_measurement=UnitOfTime.HOURS,
                     icon_fn=lambda device: "mdi:filter-check",
-                    value_fn=lambda device: device.data.filter_life_time,
+                    value_fn=lambda device: (
+                        device.data.filter_life_time if device and device.data else None
+                    ),
                 )
             )
         
@@ -231,7 +305,11 @@ async def async_setup_entry(
                     state_classification=SensorStateClass.MEASUREMENT,
                     native_unit_of_measurement="µg/m³",
                     icon_fn=lambda device: "mdi:air-filter",
-                    value_fn=lambda device: device.data.pm25_sensor_value,
+                    value_fn=lambda device: (
+                        device.data.pm25_sensor_value
+                        if device and device.data
+                        else None
+                    ),
                 )
             )
 
@@ -251,9 +329,10 @@ class TemperatureSensor(TclEntityBase, SensorEntity):
     def device_class(self) -> str:
         return SensorDeviceClass.TEMPERATURE
     @property
-    def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        return float(self.value_fn(self.device))
+    def native_value(self) -> int | float | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        val = self.value_fn(self.device)
+        return float(val) if val is not None else None
     @property
     def native_unit_of_measurement(self) -> str | None:
         return UnitOfTemperature.CELSIUS
@@ -275,9 +354,10 @@ class HumiditySensor(TclEntityBase, SensorEntity):
     def device_class(self) -> str:
         return SensorDeviceClass.HUMIDITY
     @property
-    def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        return float(self.value_fn(self.device))
+    def native_value(self) -> int | float | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        val = self.value_fn(self.device)
+        return float(val) if val is not None else None
     @property
     def native_unit_of_measurement(self) -> str | None:
         return PERCENTAGE
@@ -306,9 +386,10 @@ class VolatileOrganicCompoundsSensor(TclEntityBase, SensorEntity):
     def device_class(self) -> str:
         return SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS
     @property
-    def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        return float(self.value_fn(self.device))
+    def native_value(self) -> int | float | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        val = self.value_fn(self.device)
+        return float(val) if val is not None else None
     @property
     def native_unit_of_measurement(self) -> str | None:
         #??? don't know the unit of measurement we only know the value
@@ -347,9 +428,10 @@ class IntNumberSensor(TclEntityBase, SensorEntity):
     def device_class(self) -> str:
         return self.device_classification
     @property
-    def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        return int(self.value_fn(self.device))
+    def native_value(self) -> int | float | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        val = self.value_fn(self.device)
+        return int(val) if val is not None else None
     @property
     def native_unit_of_measurement(self) -> str | None:
         #??? don't know the unit of measurement we only know the value
@@ -374,9 +456,10 @@ class EnergyConsumptionSensor(TclEntityBase, SensorEntity):
     def device_class(self) -> str:
         return SensorDeviceClass.ENERGY
     @property
-    def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        return float(self.value_fn(self.device))
+    def native_value(self) -> int | float | None:
+        self.device = self.coordinator.get_device_by_id(self._device_id)
+        val = self.value_fn(self.device)
+        return float(val) if val is not None else None
     @property
     def native_unit_of_measurement(self) -> str | None:
         return UnitOfEnergy.KILO_WATT_HOUR
