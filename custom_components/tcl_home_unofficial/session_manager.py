@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import logging
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import storage
@@ -19,6 +20,7 @@ from .tcl import (
     get_aws_credentials,
     get_cloud_urls,
     refreshTokens,
+    to_json_safe,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,6 +32,14 @@ class StorageData:
     cloudUrlsData: CloudUrlsResponse | None = None
     refreshTokensData: RefreshTokensResponse | None = None
     awsCredentialsData: GetAwsCredentialsResponse | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "authData": to_json_safe(self.authData),
+            "cloudUrlsData": to_json_safe(self.cloudUrlsData),
+            "refreshTokensData": to_json_safe(self.refreshTokensData),
+            "awsCredentialsData": to_json_safe(self.awsCredentialsData),
+        }
 
 
 class SessionManager:
@@ -127,7 +137,7 @@ class SessionManager:
         self.storageData.authData = None
         self.storageData.awsCredentialsData = None
         self.storageData.cloudUrlsData = None
-        await self._store.async_save(data=self.storageData)
+        await self._store.async_save(data=self.storageData.to_dict())
         await self.async_load()
 
     async def async_force_get_auth_data(
@@ -144,7 +154,7 @@ class SessionManager:
         )
 
         self.storageData.authData = authData
-        await self._store.async_save(data=self.storageData)
+        await self._store.async_save(data=self.storageData.to_dict())
         if authData is None and not allowInvalid:
             raise ValueError(
                 "SessionManager.async_force_get_auth_data: authData is None"
@@ -192,7 +202,7 @@ class SessionManager:
         )
 
         self.storageData.refreshTokensData = refreshTokensData
-        await self._store.async_save(data=self.storageData)
+        await self._store.async_save(data=self.storageData.to_dict())
         if refreshTokensData is None:
             raise ValueError(
                 "SessionManager.async_force_refresh_tokens: refreshTokensData is None"
@@ -246,7 +256,7 @@ class SessionManager:
         )
 
         self.storageData.awsCredentialsData = awsCredentials
-        await self._store.async_save(data=self.storageData)
+        await self._store.async_save(data=self.storageData.to_dict())
         if awsCredentials is None:
             raise ValueError(
                 "SessionManager.async_force_aws_credentials: awsCredentials is None"
@@ -287,7 +297,7 @@ class SessionManager:
         )
 
         self.storageData.cloudUrlsData = cloudUrls
-        await self._store.async_save(data=self.storageData)
+        await self._store.async_save(data=self.storageData.to_dict())
         if cloudUrls is None:
             raise ValueError(
                 "SessionManager.async_force_cloud_urls: awsCredentials is None"

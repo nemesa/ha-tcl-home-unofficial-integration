@@ -113,31 +113,48 @@ async def get_stored_cylindrical_ac_data(
         need_save = True
 
     # Common init values shared across all device types
-    stored_data, need_save = setup_common_init_values(stored_data)
+    stored_data, changed = setup_common_init_values(stored_data)
+    need_save = need_save or changed
 
     # User-configurable behaviors (can be toggled via HA switches)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_temp_by_mode", False)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_fan_speed_by_mode", False)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.silent_beep_when_turn_on", False)
+    stored_data, changed = safe_set_value(stored_data, "user_config.behavior.memorize_temp_by_mode", False)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "user_config.behavior.memorize_fan_speed_by_mode", False)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "user_config.behavior.silent_beep_when_turn_on", False)
+    need_save = need_save or changed
 
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.native_temp_step", 1.0)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.min_temp", 16)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.max_temp", 31)
+    stored_data, changed = safe_set_value(stored_data, "user_config.settings.native_temp_step", 1.0)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "user_config.settings.min_temp", 16)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "user_config.settings.max_temp", 31)
+    need_save = need_save or changed
 
     # Default temperatures per mode
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Cool.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Heat.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Dehumidification.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Fan.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Auto.value", 24)
+    stored_data, changed = safe_set_value(stored_data, "target_temperature.Cool.value", 24)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "target_temperature.Heat.value", 24)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "target_temperature.Dehumidification.value", 24)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "target_temperature.Fan.value", 24)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "target_temperature.Auto.value", 24)
+    need_save = need_save or changed
 
     # Default fan speed per mode
     default_wind_speed = "Auto"
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Cool.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Heat.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Dehumidification.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Fan.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Auto.value", default_wind_speed)
+    stored_data, changed = safe_set_value(stored_data, "fan_speed.Cool.value", default_wind_speed)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "fan_speed.Heat.value", default_wind_speed)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "fan_speed.Dehumidification.value", default_wind_speed)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "fan_speed.Fan.value", default_wind_speed)
+    need_save = need_save or changed
+    stored_data, changed = safe_set_value(stored_data, "fan_speed.Auto.value", default_wind_speed)
+    need_save = need_save or changed
 
     if need_save:
         await set_stored_data(hass, device_id, stored_data)

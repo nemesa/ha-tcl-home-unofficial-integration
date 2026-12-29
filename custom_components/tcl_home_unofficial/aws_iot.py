@@ -21,7 +21,8 @@ from .tcl import (
     get_energy_consumption, 
     get_work_time, 
     get_day_for_filer,
-    get_day_for_data
+    get_day_for_data,
+    to_json_safe,
 )
 from .fakes_for_debug import aws_iot_get_all_things, aws_iot_get_thing
 
@@ -155,8 +156,10 @@ class AwsIot:
             if delta>=power_consumption_polling_interval:
                 response = await self.get_last_two_today_energy_consumption(device_id)
                 if response.code==0:                        
-                    stored_data, need_save = safe_set_value(stored_data, "non_user_config.power_consumption.last_response.timestamp", now_timestamp, True)
-                    stored_data, need_save = safe_set_value(stored_data, "non_user_config.power_consumption.last_response.data", response, True)  
+                    stored_data, changed = safe_set_value(stored_data, "non_user_config.power_consumption.last_response.timestamp", now_timestamp, True)
+                    need_save = need_save or changed
+                    stored_data, changed = safe_set_value(stored_data, "non_user_config.power_consumption.last_response.data", to_json_safe(response), True)
+                    need_save = need_save or changed
             if response.code==0:
                 for day in response.data.consumption_details:
                     if day.date==get_day_for_data():
@@ -175,8 +178,10 @@ class AwsIot:
             if delta>=work_time_polling_interval:
                 response = await self.get_last_two_today_work_time(device_id)
                 if response.code==0:
-                    stored_data, need_save = safe_set_value(stored_data, "non_user_config.work_time.last_response.timestamp", now_timestamp, True)
-                    stored_data, need_save = safe_set_value(stored_data, "non_user_config.work_time.last_response.data", response, True)              
+                    stored_data, changed = safe_set_value(stored_data, "non_user_config.work_time.last_response.timestamp", now_timestamp, True)
+                    need_save = need_save or changed
+                    stored_data, changed = safe_set_value(stored_data, "non_user_config.work_time.last_response.data", to_json_safe(response), True)
+                    need_save = need_save or changed
             if response.code==0:    
                 for day in response.data.work_time_details:
                     if day.date==get_day_for_data():
