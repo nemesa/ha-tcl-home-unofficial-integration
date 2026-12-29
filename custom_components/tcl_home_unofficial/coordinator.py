@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .aws_iot import AwsIot
@@ -16,6 +17,7 @@ from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
 from .device import Device
 from .data_storage import get_stored_data
 from .config_entry import ConfigData
+from .tcl import TclAuthError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +80,10 @@ class IotDeviceCoordinator(DataUpdateCoordinator):
                     extra_tcl_data=extra_tcl_data
                 )                
                 devices.append(d)
+        except ConfigEntryAuthFailed:
+            raise
+        except TclAuthError as err:
+            raise ConfigEntryAuthFailed(f"Authentication failed: {err}") from err
         except Exception as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 

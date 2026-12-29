@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from typing import Any, Dict
 
@@ -13,7 +14,7 @@ from homeassistant.config_entries import (
     OptionsFlow,
     FlowResult,
 )
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.const import CONF_PASSWORD, CONF_SCAN_INTERVAL, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.schema_config_entry_flow import (
@@ -28,10 +29,13 @@ from .const import (
     DEFAULT_APP_LOGI_URL,
     DEFAULT_APP_CLOUD_URL,
     DEFAULT_PW,
+    DEFAULT_SCAN_INTERVAL,
     DEFAULT_USER,
     DOMAIN,
+    MIN_SCAN_INTERVAL,
 )
 from .session_manager import SessionManager
+from .tcl import TclAuthError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +48,7 @@ STEP_LOG_DATA_SCHEMA = vol.Schema(
 )
 
 
-async def isUserCanLogIn(hass: HomeAssistant, data: dict[str, Any]) -> dict:
+async def isUserCanLogIn(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
     sessionManager = SessionManager(
         hass=hass,
         configData=ConfigData(
@@ -62,10 +66,16 @@ async def isUserCanLogIn(hass: HomeAssistant, data: dict[str, Any]) -> dict:
     await sessionManager.clear_storage()
     await sessionManager.async_load()
 
-    authResult = await sessionManager.async_get_auth_data(allowInvalid=True)
+    try:
+        authResult = await sessionManager.async_get_auth_data(allowInvalid=False)
+    except TclAuthError:
+        return {"success": False, "error": "invalid_auth"}
+    except Exception:
+        return {"success": False, "error": "cannot_connect"}
+
     if authResult is not None and authResult.token:
         return {"success": True}
-    return {"success": False}
+    return {"success": False, "error": "invalid_auth"}
 
 
 async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
@@ -201,10 +211,110 @@ class TclHomeUnofficialConfigFlow(ConfigFlow, domain=DOMAIN):
             last_step=True,
         )
 
+    def _update_entry_and_abort(
+        self, entry: ConfigEntry, updates: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """Update entry data (and mirrored options if present) and reload."""
+        updated_options = (dict(entry.options) | updates) if entry.options else None
+        return self.async_update_reload_and_abort(
+            entry,
+            data_updates=updates,
+            options=updated_options,
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Handle reauthentication when credentials become invalid."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Confirm reauthentication and validate new credentials."""
+        reauth_entry = self._get_reauth_entry()
+        current_config = convertToConfigData(reauth_entry)
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            test_data = {
+                CONF_USERNAME: user_input[CONF_USERNAME],
+                CONF_PASSWORD: user_input[CONF_PASSWORD],
+                "app_login_url": current_config.app_login_url,
+                "cloud_urls": current_config.cloud_urls,
+                "app_id": current_config.app_id,
+            }
+            auth_result = await isUserCanLogIn(self.hass, test_data)
+            if auth_result["success"]:
+                return self._update_entry_and_abort(
+                    reauth_entry,
+                    {
+                        CONF_USERNAME: user_input[CONF_USERNAME],
+                        CONF_PASSWORD: user_input[CONF_PASSWORD],
+                    },
+                )
+            errors["base"] = auth_result.get("error", "invalid_auth")
+
+        default_username = (
+            user_input[CONF_USERNAME] if user_input else current_config.username
+        )
+        data_schema = vol.Schema(
+            {
+                vol.Required(CONF_USERNAME, default=default_username): str,
+                vol.Required(CONF_PASSWORD): str,
+            }
+        )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=data_schema,
+            errors=errors,
+            description_placeholders={"username": current_config.username},
+        )
+
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        _LOGGER.info("Reconfiguring TCL Home Unofficial integration %s", user_input)
+        """Handle reconfiguration of account credentials and app settings."""
+        reconfigure_entry = self._get_reconfigure_entry()
+        current_config = convertToConfigData(reconfigure_entry)
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            test_data = {
+                CONF_USERNAME: user_input[CONF_USERNAME],
+                CONF_PASSWORD: user_input[CONF_PASSWORD],
+                "app_login_url": user_input["app_login_url"],
+                "cloud_urls": user_input["cloud_urls"],
+                "app_id": user_input["app_id"],
+            }
+            auth_result = await isUserCanLogIn(self.hass, test_data)
+            if auth_result["success"]:
+                return self._update_entry_and_abort(reconfigure_entry, test_data)
+            errors["base"] = auth_result.get("error", "invalid_auth")
+
+        defaults = user_input or {
+            CONF_USERNAME: current_config.username,
+            CONF_PASSWORD: current_config.password,
+            "app_login_url": current_config.app_login_url,
+            "cloud_urls": current_config.cloud_urls,
+            "app_id": current_config.app_id,
+        }
+        data_schema = vol.Schema(
+            {
+                vol.Required(CONF_USERNAME, default=defaults[CONF_USERNAME]): str,
+                vol.Required(CONF_PASSWORD, default=defaults[CONF_PASSWORD]): str,
+                vol.Required("app_login_url", default=defaults["app_login_url"]): str,
+                vol.Required("cloud_urls", default=defaults["cloud_urls"]): str,
+                vol.Required("app_id", default=defaults["app_id"]): str,
+            }
+        )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=data_schema,
+            errors=errors,
+        )
 
 
 class TclHomeUnofficialOptionsFlowHandler(OptionsFlow):
@@ -224,43 +334,112 @@ class TclHomeUnofficialOptionsFlowHandler(OptionsFlow):
             menu_options={
                 "option_page_account": "Account",
                 "option_page_tcl_app": "TCL App Settings",
+                "option_page_polling": "Polling",
                 "option_page_logs": "Logs",
             },
         )
 
     async def async_step_option_page_account(self, user_input=None):
-        if user_input is not None:
-            options = self.config_entry.options | user_input
-            return self.async_create_entry(data=options)
-
         data = convertToConfigData(self.config_entry)
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            if (
+                user_input[CONF_USERNAME] != data.username
+                or user_input[CONF_PASSWORD] != data.password
+            ):
+                test_data = {
+                    CONF_USERNAME: user_input[CONF_USERNAME],
+                    CONF_PASSWORD: user_input[CONF_PASSWORD],
+                    "app_login_url": data.app_login_url,
+                    "cloud_urls": data.cloud_urls,
+                    "app_id": data.app_id,
+                }
+                auth_result = await isUserCanLogIn(self.hass, test_data)
+                if not auth_result["success"]:
+                    errors["base"] = auth_result.get("error", "invalid_auth")
+
+            if not errors:
+                options = dict(self.config_entry.options) | user_input
+                return self.async_create_entry(data=options)
+
+        defaults = user_input or {
+            CONF_USERNAME: data.username,
+            CONF_PASSWORD: data.password,
+        }
         data_schema = vol.Schema(
             {
-                vol.Required(CONF_USERNAME, default=data.username): str,
-                vol.Required(CONF_PASSWORD, default=data.password): str,
+                vol.Required(CONF_USERNAME, default=defaults[CONF_USERNAME]): str,
+                vol.Required(CONF_PASSWORD, default=defaults[CONF_PASSWORD]): str,
             }
         )
 
         return self.async_show_form(
-            step_id="option_page_account", data_schema=data_schema
+            step_id="option_page_account", data_schema=data_schema, errors=errors
         )
 
     async def async_step_option_page_tcl_app(self, user_input=None):
-        if user_input is not None:
-            options = self.config_entry.options | user_input
-            return self.async_create_entry(data=options)
-
         data = convertToConfigData(self.config_entry)
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            if (
+                user_input["app_login_url"] != data.app_login_url
+                or user_input["cloud_urls"] != data.cloud_urls
+                or user_input["app_id"] != data.app_id
+            ):
+                test_data = {
+                    CONF_USERNAME: data.username,
+                    CONF_PASSWORD: data.password,
+                    "app_login_url": user_input["app_login_url"],
+                    "cloud_urls": user_input["cloud_urls"],
+                    "app_id": user_input["app_id"],
+                }
+                auth_result = await isUserCanLogIn(self.hass, test_data)
+                if not auth_result["success"]:
+                    errors["base"] = auth_result.get("error", "invalid_auth")
+
+            if not errors:
+                options = dict(self.config_entry.options) | user_input
+                return self.async_create_entry(data=options)
+
+        defaults = user_input or {
+            "app_login_url": data.app_login_url,
+            "cloud_urls": data.cloud_urls,
+            "app_id": data.app_id,
+        }
         data_schema = vol.Schema(
             {
-                vol.Required("app_login_url", default=data.app_login_url): str,
-                vol.Required("cloud_urls", default=data.cloud_urls): str,
-                vol.Required("app_id", default=data.app_id): str,
+                vol.Required("app_login_url", default=defaults["app_login_url"]): str,
+                vol.Required("cloud_urls", default=defaults["cloud_urls"]): str,
+                vol.Required("app_id", default=defaults["app_id"]): str,
             }
         )
 
         return self.async_show_form(
-            step_id="option_page_tcl_app", data_schema=data_schema
+            step_id="option_page_tcl_app", data_schema=data_schema, errors=errors
+        )
+
+    async def async_step_option_page_polling(self, user_input=None):
+        if user_input is not None:
+            options = dict(self.config_entry.options) | {
+                CONF_SCAN_INTERVAL: int(user_input[CONF_SCAN_INTERVAL])
+            }
+            return self.async_create_entry(data=options)
+
+        current_interval = self.config_entry.options.get(
+            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        )
+        data_schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_SCAN_INTERVAL, default=current_interval
+                ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)),
+            }
+        )
+
+        return self.async_show_form(
+            step_id="option_page_polling", data_schema=data_schema
         )
 
     async def async_step_option_page_logs(self, user_input=None):

@@ -13,6 +13,7 @@ from .tcl import (
     DoAccountAuthResponse,
     GetAwsCredentialsResponse,
     RefreshTokensResponse,
+    TclAuthError,
     check_if_expired,
     check_if_jwt_expired,
     do_account_auth,
@@ -132,16 +133,23 @@ class SessionManager:
 
     async def async_force_get_auth_data(
         self, allowInvalid: bool = False
-    ) -> DoAccountAuthResponse:
+    ) -> DoAccountAuthResponse | None:
         if self.is_verbose_session_logging():
             _LOGGER.info("SessionManager.async_force_get_auth_data")
-        authData = await do_account_auth(
-            hass=self.hass,
-            username=self.configData.username,
-            password=self.configData.password,
-            login_url=self.configData.app_login_url,
-            verbose_logging=self.is_verbose_session_logging(),
-        )
+        try:
+            authData = await do_account_auth(
+                hass=self.hass,
+                username=self.configData.username,
+                password=self.configData.password,
+                login_url=self.configData.app_login_url,
+                verbose_logging=self.is_verbose_session_logging(),
+            )
+        except TclAuthError:
+            self.storageData.authData = None
+            await self._store.async_save(data=self.storageData)
+            if allowInvalid:
+                return None
+            raise
 
         self.storageData.authData = authData
         await self._store.async_save(data=self.storageData)
