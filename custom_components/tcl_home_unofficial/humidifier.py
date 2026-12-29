@@ -165,7 +165,7 @@ class DeHumidifierHandler(TclEntityBase, HumidifierEntity):
         self._attr_device_class = HumidifierDeviceClass.DEHUMIDIFIER
 
     def refresh_device(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        super().refresh_device()
         self.iot_handler_power.refreshDevice(self.device)
         self.iot_handler_humidity.refreshDevice(self.device)
         self.iot_handler_mode.refreshDevice(self.device)

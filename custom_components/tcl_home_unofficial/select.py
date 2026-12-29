@@ -1235,14 +1235,16 @@ class SelectHandler(TclEntityBase, SelectEntity):
         self._attr_current_option = self.iot_handler.current_state()
         self._attr_options = self.iot_handler.options_values()
 
+    def refresh_device(self) -> None:
+        super().refresh_device()
+        self.iot_handler.refreshDevice(self.device)
+
     @property
     def icon(self):
         return self.icon_fn(self.device)
 
     @property
     def state(self):
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
         return self.iot_handler.current_state()
 
     async def async_select_option(self, option: str) -> None:

@@ -314,7 +314,7 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         self._attr_target_temperature_step = safe_get_value(self.device.storage,"user_config.settings.native_temp_step",1)                
 
     def refresh_device(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        super().refresh_device()
         self.iot_handler_mode.refreshDevice(self.device)
         self.iot_handler_temp.refreshDevice(self.device)
         self.iot_handler_wind_speed.refreshDevice(self.device)
@@ -326,17 +326,14 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
 
     @property
     def current_temperature(self) -> float:
-        self.refresh_device()
         return float(self.current_temp_fn(self.device))
 
     @property
     def target_temperature(self) -> float | None:
-        self.refresh_device()
         return float(self.current_target_temp_fn(self.device))
 
     @property
     def hvac_mode(self) -> HVACMode:
-        self.refresh_device()
         return self.current_mode_fn(self.device)
 
     @property
@@ -345,7 +342,6 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
 
     @property
     def fan_mode(self) -> str | None:
-        self.refresh_device()
         return self.current_fan_speed_fn(self.device)
 
     @property
@@ -354,7 +350,6 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
 
     @property
     def swing_mode(self) -> str | None:
-        self.refresh_device()
         return self.current_vertical_air_direction_fn(self.device)
 
     @property
@@ -363,7 +358,6 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
 
     @property
     def swing_horizontal_mode(self) -> str | None:
-        self.refresh_device()
         return self.current_horizontal_air_direction_fn(self.device)
 
     @property

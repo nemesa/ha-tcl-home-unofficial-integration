@@ -288,20 +288,21 @@ class TemperatureHandler(TclEntityBase, NumberEntity):
             return self.available_fn(self.device)
         return False
 
+    def refresh_device(self) -> None:
+        super().refresh_device()
+        self.iot_handler.refreshDevice(self.device)
+
     @property
     def device_class(self) -> str:
         return NumberDeviceClass.TEMPERATURE
 
     @property
     def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
         return self.current_value_fn(self.device)
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
+        self.refresh_device()
         await self.iot_handler.call_set_number(value)
         await self.iot_handler.store_target_temp(value)
         await self.coordinator.async_refresh()
@@ -348,20 +349,21 @@ class HumidityHandler(TclEntityBase, NumberEntity):
             return self.available_fn(self.device)
         return False
 
+    def refresh_device(self) -> None:
+        super().refresh_device()
+        self.iot_handler.refreshDevice(self.device)
+
     @property
     def device_class(self) -> str:
         return NumberDeviceClass.HUMIDITY
 
     @property
     def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
         return self.current_value_fn(self.device)
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
+        self.refresh_device()
         await self.iot_handler.call_set_number(value)
         await self.iot_handler.store_humidity(value)
         await self.coordinator.async_refresh()
@@ -402,8 +404,6 @@ class ConfigTempNumberHandler(TclEntityBase, NumberEntity):
 
     @property
     def native_value(self) -> int | float:
-        # self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        # stored_data=await get_device_storage(self.hass,self.device)
         if self.config_path=="user_config.settings.min_temp":
             return safe_get_value(self.device.storage, self.config_path, 18)
         if self.config_path=="user_config.settings.max_temp":
@@ -414,7 +414,7 @@ class ConfigTempNumberHandler(TclEntityBase, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Update the current value."""
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.refresh_device()
 
         storage_data, need_save = safe_set_value(
             self.device.storage, self.config_path, value, overwrite_if_exists=True

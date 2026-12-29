@@ -6,8 +6,7 @@ from dataclasses import dataclass
 from homeassistant.core import HomeAssistant
 
 from .calculations import try_get_value
-from .data_storage import (get_stored_data, safe_set_value, set_stored_data,
-                           setup_common_init_values)
+from .data_storage import init_stored_device_data
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,16 +65,7 @@ class TCL_Breeva_DeviceData:
 async def get_stored_breeva_data(
     hass: HomeAssistant, device_id: str
 ) -> dict[str, any]:
-    need_save = False
-    stored_data = await get_stored_data(hass, device_id)
+    stored_data = await init_stored_device_data(hass, device_id)
     _LOGGER.info("Breeva stored data: %s", stored_data)
-    
-    if stored_data is None:
-        stored_data = {}
-        need_save = True
-
-    stored_data, need_save = setup_common_init_values(stored_data)
-    if need_save:
-        await set_stored_data(hass, device_id, stored_data)
     return stored_data
 
