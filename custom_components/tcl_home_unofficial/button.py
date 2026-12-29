@@ -95,6 +95,7 @@ async def async_setup_entry(
                 hass, coordinator, device, True
             )
         )
+        buttons.append(Reload_Button(coordinator, device))
 
     async_add_entities(buttons)
 
@@ -169,15 +170,16 @@ class Reload_Button(TclNonPollingEntityBase, ButtonEntity):
         return "mdi:cloud-sync"
 
     async def async_press(self) -> None:
-        power_consumption_data_enabled= safe_get_value(self.device.storage, "non_user_config.power_consumption.enabled", False)
-        work_time_data_enabled= safe_get_value(self.device.storage, "non_user_config.work_time.enabled", False)        
-        if power_consumption_data_enabled or work_time_data_enabled:        
-            device_id=self.device.device_id
-            storage_data=await get_stored_data(self.hass, device_id)        
-            storage_data, need_save= safe_set_value(storage_data, "non_user_config.power_consumption.last_response.timestamp", 1759400000, True)            
-            storage_data, need_save= safe_set_value(storage_data, "non_user_config.work_time.last_response.timestamp", 1759400000, True)          
-            if need_save:
-                self.device.storage= await set_stored_data(self.hass, device_id, storage_data)
+        if self.device.storage:
+            power_consumption_data_enabled = safe_get_value(self.device.storage, "non_user_config.power_consumption.enabled", False)
+            work_time_data_enabled = safe_get_value(self.device.storage, "non_user_config.work_time.enabled", False)
+            if power_consumption_data_enabled or work_time_data_enabled:
+                device_id = self.device.device_id
+                storage_data = await get_stored_data(self.hass, device_id)
+                storage_data, need_save = safe_set_value(storage_data, "non_user_config.power_consumption.last_response.timestamp", 1759400000, True)
+                storage_data, need_save = safe_set_value(storage_data, "non_user_config.work_time.last_response.timestamp", 1759400000, True)
+                if need_save:
+                    self.device.storage = await set_stored_data(self.hass, device_id, storage_data)
         await self.coordinator.async_refresh()
 
 

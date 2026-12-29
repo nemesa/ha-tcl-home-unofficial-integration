@@ -71,6 +71,8 @@ class DesiredStateHandlerForSwitch:
                 return await self.SWITCH_SOFT_WIND(value=value)
             case DeviceFeatureEnum.SWITCH_FRESH_AIR:
                 return await self.SWITCH_FRESH_AIR(value=value)
+            case DeviceFeatureEnum.SWITCH_FRESH_AIR_AUTO:
+                return await self.SWITCH_FRESH_AIR_AUTO(value=value)
             case DeviceFeatureEnum.SWITCH_SHIELD_SWITCH:
                 return await self.SWITCH_SHIELD_SWITCH(value=value)
             case DeviceFeatureEnum.SWITCH_ANION:
@@ -81,6 +83,16 @@ class DesiredStateHandlerForSwitch:
                 return await self.SWITCH_CHILD_LOCK_SWITCH(value=value)
             case DeviceFeatureEnum.SWITCH_SCREEN_SWITCH:
                 return await self.SWITCH_SCREEN_SWITCH(value=value)
+            case DeviceFeatureEnum.SWITCH_WATER_PUMP:
+                return await self.SWITCH_WATER_PUMP(value=value)
+            case DeviceFeatureEnum.SWITCH_VERTICAL_WIND:
+                return await self.SWITCH_VERTICAL_WIND(value=value)
+            case DeviceFeatureEnum.SWITCH_HORIZONTAL_WIND:
+                return await self.SWITCH_HORIZONTAL_WIND(value=value)
+            case DeviceFeatureEnum.SWITCH_ANTI_DIRECT_BLOW:
+                return await self.SWITCH_ANTI_DIRECT_BLOW(value=value)
+            case DeviceFeatureEnum.SWITCH_FAVOURITE_MODE:
+                return await self.SWITCH_FAVOURITE_MODE(value=value)
 
     def is_allowed(self) -> bool:
         mode = self.device.mode_value_to_enum_mapp.get(
@@ -124,7 +136,7 @@ class DesiredStateHandlerForSwitch:
                     return False
                 else:
                     return True
-            case DeviceFeatureEnum.SWITCH_FRESH_AIR:
+            case DeviceFeatureEnum.SWITCH_FRESH_AIR | DeviceFeatureEnum.SWITCH_FRESH_AIR_AUTO:
                 if mode == ModeEnum.DEHUMIDIFICATION:
                     return False
                 else:
@@ -293,6 +305,42 @@ class DesiredStateHandlerForSwitch:
         desired_state = {"newWindSwitch": value}
         if value == 1:
             desired_state["selfClean"] = 0
+        return await self.coordinator.get_aws_iot().async_set_desired_state(
+            self.device.device_id, desired_state
+        )
+
+    async def SWITCH_FRESH_AIR_AUTO(self, value: int):
+        desired_state = {"newWindAutoSwitch": value}
+        return await self.coordinator.get_aws_iot().async_set_desired_state(
+            self.device.device_id, desired_state
+        )
+
+    async def SWITCH_WATER_PUMP(self, value: int):
+        desired_state = {"waterPumpSwitch": value}
+        return await self.coordinator.get_aws_iot().async_set_desired_state(
+            self.device.device_id, desired_state
+        )
+
+    async def SWITCH_VERTICAL_WIND(self, value: int):
+        desired_state = {"verticalWind": value}
+        return await self.coordinator.get_aws_iot().async_set_desired_state(
+            self.device.device_id, desired_state
+        )
+
+    async def SWITCH_HORIZONTAL_WIND(self, value: int):
+        desired_state = {"horizontalWind": value}
+        return await self.coordinator.get_aws_iot().async_set_desired_state(
+            self.device.device_id, desired_state
+        )
+
+    async def SWITCH_ANTI_DIRECT_BLOW(self, value: int):
+        desired_state = {"antiDirectBlow": value}
+        return await self.coordinator.get_aws_iot().async_set_desired_state(
+            self.device.device_id, desired_state
+        )
+
+    async def SWITCH_FAVOURITE_MODE(self, value: int):
+        desired_state = {"favouriteModeSwitch": value}
         return await self.coordinator.get_aws_iot().async_set_desired_state(
             self.device.device_id, desired_state
         )
@@ -599,6 +647,98 @@ async def async_setup_entry(
                         else "mdi:window-closed-variant"
                     ),
                     is_on_fn=lambda device: device.data.new_wind_switch,
+                )
+            )
+
+        if DeviceFeatureEnum.SWITCH_FRESH_AIR_AUTO in device.supported_features:
+            switches.append(
+                DynamicSwitchHandler(
+                    hass=hass,
+                    coordinator=coordinator,
+                    device=device,
+                    deviceFeature=DeviceFeatureEnum.SWITCH_FRESH_AIR_AUTO,
+                    type="FreshAirAuto",
+                    name="Fresh Air Auto",
+                    icon_fn=lambda device: "mdi:fan-auto",
+                    is_on_fn=lambda device: device.data.new_wind_auto_switch,
+                )
+            )
+
+        if DeviceFeatureEnum.SWITCH_WATER_PUMP in device.supported_features:
+            switches.append(
+                SwitchHandler(
+                    hass=hass,
+                    coordinator=coordinator,
+                    device=device,
+                    deviceFeature=DeviceFeatureEnum.SWITCH_WATER_PUMP,
+                    type="WaterPumpSwitch",
+                    name="Water Pump",
+                    icon_fn=lambda device: (
+                        "mdi:water-pump"
+                        if device and device.data and device.data.water_pump_switch == 1
+                        else "mdi:water-pump-off"
+                    ),
+                    is_on_fn=lambda device: device.data.water_pump_switch,
+                )
+            )
+
+        if DeviceFeatureEnum.SWITCH_VERTICAL_WIND in device.supported_features:
+            switches.append(
+                SwitchHandler(
+                    hass=hass,
+                    coordinator=coordinator,
+                    device=device,
+                    deviceFeature=DeviceFeatureEnum.SWITCH_VERTICAL_WIND,
+                    type="VerticalWindSwitch",
+                    name="Vertical Wind Switch",
+                    icon_fn=lambda device: "mdi:swap-vertical",
+                    is_on_fn=lambda device: device.data.vertical_wind,
+                )
+            )
+
+        if DeviceFeatureEnum.SWITCH_HORIZONTAL_WIND in device.supported_features:
+            switches.append(
+                SwitchHandler(
+                    hass=hass,
+                    coordinator=coordinator,
+                    device=device,
+                    deviceFeature=DeviceFeatureEnum.SWITCH_HORIZONTAL_WIND,
+                    type="HorizontalWindSwitch",
+                    name="Horizontal Wind Switch",
+                    icon_fn=lambda device: "mdi:swap-horizontal",
+                    is_on_fn=lambda device: device.data.horizontal_wind,
+                )
+            )
+
+        if DeviceFeatureEnum.SWITCH_ANTI_DIRECT_BLOW in device.supported_features:
+            switches.append(
+                SwitchHandler(
+                    hass=hass,
+                    coordinator=coordinator,
+                    device=device,
+                    deviceFeature=DeviceFeatureEnum.SWITCH_ANTI_DIRECT_BLOW,
+                    type="AntiDirectBlowSwitch",
+                    name="Anti-Direct Blow Switch",
+                    icon_fn=lambda device: "mdi:weather-windy",
+                    is_on_fn=lambda device: device.data.anti_direct_blow,
+                )
+            )
+
+        if DeviceFeatureEnum.SWITCH_FAVOURITE_MODE in device.supported_features:
+            switches.append(
+                SwitchHandler(
+                    hass=hass,
+                    coordinator=coordinator,
+                    device=device,
+                    deviceFeature=DeviceFeatureEnum.SWITCH_FAVOURITE_MODE,
+                    type="FavouriteModeSwitch",
+                    name="Favourite Mode Switch",
+                    icon_fn=lambda device: (
+                        "mdi:star"
+                        if device and device.data and device.data.favourite_mode_switch == 1
+                        else "mdi:star-outline"
+                    ),
+                    is_on_fn=lambda device: device.data.favourite_mode_switch,
                 )
             )
 

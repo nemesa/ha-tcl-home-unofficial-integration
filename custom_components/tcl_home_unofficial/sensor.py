@@ -235,6 +235,36 @@ async def async_setup_entry(
                 )
             )
 
+        if DeviceFeatureEnum.SENSOR_TIMER_REMAINING in device.supported_features:
+            sensors.append(
+                IntNumberSensor(
+                    coordinator=coordinator,
+                    device=device,
+                    type="TimerRemaining",
+                    name="Timer Remaining",
+                    device_classification=SensorDeviceClass.DURATION,
+                    state_classification=SensorStateClass.MEASUREMENT,
+                    native_unit_of_measurement=UnitOfTime.MINUTES,
+                    icon_fn=lambda device: "mdi:timer-outline",
+                    value_fn=lambda device: device.data.timer_remaining,
+                )
+            )
+
+        if DeviceFeatureEnum.SENSOR_SELF_CLEAN_STATUS in device.supported_features:
+            sensors.append(
+                IntNumberSensor(
+                    coordinator=coordinator,
+                    device=device,
+                    type="SelfCleanStatus",
+                    name="Self Clean Status",
+                    device_classification=None,
+                    state_classification=SensorStateClass.MEASUREMENT,
+                    native_unit_of_measurement="",
+                    icon_fn=lambda device: "mdi:broom",
+                    value_fn=lambda device: device.data.self_clean_status,
+                )
+            )
+
     async_add_entities(sensors)
 class TemperatureSensor(TclEntityBase, SensorEntity):
     def __init__(

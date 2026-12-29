@@ -36,6 +36,8 @@ class DeviceFeatureEnum(StrEnum):
     SENSOR_PM25_SENSOR_LEVEL = "sensor.PM25SensorLevel"
     SENSOR_VOC_SENSOR_LEVEL = "sensor.VOCSensorLevel"
     SENSOR_WORK_TIME_DAILY = "sensor.work_time.daily"
+    SENSOR_TIMER_REMAINING = "sensor.timerRemaining"
+    SENSOR_SELF_CLEAN_STATUS = "sensor.selfCleanStatus"
     SWITCH_POWER = "switch.powerSwitch"
     SWITCH_BEEP = "switch.beepSwitch"
     SWITCH_ECO = "switch.eco"
@@ -50,10 +52,16 @@ class DeviceFeatureEnum(StrEnum):
     SWITCH_8_C_HEATING = "switch.8CHeating"
     SWITCH_SOFT_WIND = "switch.softWind"
     SWITCH_FRESH_AIR = "switch.freshAir"
+    SWITCH_FRESH_AIR_AUTO = "switch.newWindAutoSwitch"
     SWITCH_SHIELD_SWITCH = "switch.shieldSwitch"
     SWITCH_ANION = "switch.anionSwitch"
     SWITCH_CHILD_LOCK_SWITCH = "switch.childLockSwitch"
     SWITCH_PANEL_LIGHT_AUTO_OFF = "switch.panelLightAutoOFF"
+    SWITCH_WATER_PUMP = "switch.waterPumpSwitch"
+    SWITCH_VERTICAL_WIND = "switch.verticalWind"
+    SWITCH_HORIZONTAL_WIND = "switch.horizontalWind"
+    SWITCH_ANTI_DIRECT_BLOW = "switch.antiDirectBlow"
+    SWITCH_FAVOURITE_MODE = "switch.favouriteModeSwitch"
     SELECT_MODE = "select.mode"
     SELECT_DEHUMIDIFIER_WIND_SPEED_LOW_MEDIUM_HEIGH = "select.dehumidifier.windSpeed.lowMediumHigh"
     SELECT_WIND_SPEED = "select.windSpeed"
@@ -78,6 +86,7 @@ class DeviceFeatureEnum(StrEnum):
     CLIMATE = "climate"
     HUMIDIFIER = "humidifier"
     LIGHT_AMBIENT = "ambientLight"
+    FAN = "fan"
     INTERNAL_IS_AC = "internal.is.ac"
     INTERNAL_IS_DEHUMIDIFIER = "internal.is.dehumidifier"
     INTERNAL_HAS_SWING_SWITCH = "internal.hasSwingSwitch"
@@ -194,6 +203,9 @@ def getSupportedFeatures(
                 if has_property(aws_thing_state_reported, "newWindSwitch"):
                     features.append(DeviceFeatureEnum.SWITCH_FRESH_AIR)
 
+                if has_property(aws_thing_state_reported, "newWindAutoSwitch"):
+                    features.append(DeviceFeatureEnum.SWITCH_FRESH_AIR_AUTO)
+
                 if has_property(aws_thing_state_reported, "newWindStrength"):
                     features.append(DeviceFeatureEnum.SELECT_FRESH_AIR)
 
@@ -248,6 +260,14 @@ def getSupportedFeatures(
                     features.append(DeviceFeatureEnum.INTERNAL_SET_TFT_WITH_TT)
                 if has_property(aws_thing_state_reported, "internalUnitCoilTemperature"):
                     features.append(DeviceFeatureEnum.SENSOR_INTERNAL_UNIT_COIL_TEMPERATURE)
+                if has_property(aws_thing_state_reported, "verticalWind"):
+                    features.append(DeviceFeatureEnum.SWITCH_VERTICAL_WIND)
+                if has_property(aws_thing_state_reported, "horizontalWind"):
+                    features.append(DeviceFeatureEnum.SWITCH_HORIZONTAL_WIND)
+                if has_property(aws_thing_state_reported, "antiDirectBlow"):
+                    features.append(DeviceFeatureEnum.SWITCH_ANTI_DIRECT_BLOW)
+                if has_property(aws_thing_state_reported, "selfCleanStatus"):
+                    features.append(DeviceFeatureEnum.SENSOR_SELF_CLEAN_STATUS)
                 return features
             case DeviceTypeEnum.SPLIT_AC_FRESH_AIR:
                 features = [
@@ -271,6 +291,7 @@ def getSupportedFeatures(
                     DeviceFeatureEnum.SWITCH_SCREEN,
                     DeviceFeatureEnum.SWITCH_LIGHT_SENSE,
                     DeviceFeatureEnum.SWITCH_FRESH_AIR,
+                    DeviceFeatureEnum.SWITCH_FRESH_AIR_AUTO,
                     DeviceFeatureEnum.SELECT_MODE,
                     DeviceFeatureEnum.SELECT_VERTICAL_DIRECTION,
                     DeviceFeatureEnum.SELECT_HORIZONTAL_DIRECTION,
@@ -390,6 +411,7 @@ def getSupportedFeatures(
                     DeviceFeatureEnum.MODE_DEHUMIDIFIER_COMFORT,
                     DeviceFeatureEnum.MODE_DEHUMIDIFIER_CONTINUE,
                     DeviceFeatureEnum.SWITCH_POWER,
+                    DeviceFeatureEnum.SENSOR_IS_ONLINE,
                     DeviceFeatureEnum.SELECT_MODE,
                     DeviceFeatureEnum.NUMBER_DEHUMIDIFIER_HUMIDITY,
                     DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_ENV_HUMIDITY,
@@ -409,11 +431,13 @@ def getSupportedFeatures(
                     DeviceFeatureEnum.MODE_DEHUMIDIFIER_DRY,
                     DeviceFeatureEnum.MODE_DEHUMIDIFIER_COMFORT,
                     DeviceFeatureEnum.SWITCH_POWER,
+                    DeviceFeatureEnum.SWITCH_WATER_PUMP,
+                    DeviceFeatureEnum.SENSOR_IS_ONLINE,
                     DeviceFeatureEnum.SELECT_MODE,
                     DeviceFeatureEnum.SELECT_DEHUMIDIFIER_WIND_SPEED_LOW_MEDIUM_HEIGH,
                     DeviceFeatureEnum.NUMBER_DEHUMIDIFIER_HUMIDITY,
                     DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_ENV_HUMIDITY,
-                    # DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_WATER_BUCKET_FULL,
+                    DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_WATER_BUCKET_FULL,
                     DeviceFeatureEnum.USER_CONFIG_BEHAVIOR_MEMORIZE_HUMIDITY_BY_MODE,
                     DeviceFeatureEnum.USER_CONFIG_BEHAVIOR_MEMORIZE_FAN_SPEED_BY_MODE,
                     DeviceFeatureEnum.DIAGNOSIC_ERROR_CODES,
@@ -472,6 +496,7 @@ def getSupportedFeatures(
             # Breeva A3 and A5 pretty much have the same features
             case (DeviceTypeEnum.AIR_PURIFIER_BREEVA_A3 | DeviceTypeEnum.AIR_PURIFIER_BREEVA_A5):
                 features = [
+                    DeviceFeatureEnum.FAN,
                     DeviceFeatureEnum.SWITCH_POWER,
                     DeviceFeatureEnum.SWITCH_SHIELD_SWITCH,
                     DeviceFeatureEnum.SENSOR_IS_ONLINE,
@@ -487,6 +512,12 @@ def getSupportedFeatures(
                 if has_property(aws_thing_state_reported, "panelLightAutoOFF"):
                     features.append(DeviceFeatureEnum.SWITCH_PANEL_LIGHT_AUTO_OFF)
 
+                if has_property(aws_thing_state_reported, "timerRemaining"):
+                    features.append(DeviceFeatureEnum.SENSOR_TIMER_REMAINING)
+
+                if has_property(aws_thing_state_reported, "favouriteModeSwitch"):
+                    features.append(DeviceFeatureEnum.SWITCH_FAVOURITE_MODE)
+
                 if has_property(aws_thing_state_reported, "ambientLight"):
                     
                     features.append(DeviceFeatureEnum.LIGHT_AMBIENT)
@@ -494,6 +525,7 @@ def getSupportedFeatures(
                 return features
             case DeviceTypeEnum.AIR_PURIFIER_BREEVA_A2:
                 features = [
+                    DeviceFeatureEnum.FAN,
                     DeviceFeatureEnum.SWITCH_POWER,
                     DeviceFeatureEnum.SWITCH_ANION,
                     DeviceFeatureEnum.SWITCH_SCREEN_SWITCH,
@@ -507,6 +539,12 @@ def getSupportedFeatures(
 
                 if has_property(aws_thing_state_reported, "panelLightAutoOFF"):
                     features.append(DeviceFeatureEnum.SWITCH_PANEL_LIGHT_AUTO_OFF)
+
+                if has_property(aws_thing_state_reported, "timerRemaining"):
+                    features.append(DeviceFeatureEnum.SENSOR_TIMER_REMAINING)
+
+                if has_property(aws_thing_state_reported, "favouriteModeSwitch"):
+                    features.append(DeviceFeatureEnum.SWITCH_FAVOURITE_MODE)
 
                 return features
 
