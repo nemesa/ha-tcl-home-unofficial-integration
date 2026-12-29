@@ -7,6 +7,7 @@ import random
 import string
 import time
 
+import httpx
 import jwt
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.httpx_client import get_async_client
@@ -14,8 +15,10 @@ from homeassistant.helpers.httpx_client import get_async_client
 _LOGGER = logging.getLogger(__name__)
 
 
-def getValue(data: dict, keys: list[str]) -> str:
+def getValue(data: dict | None, keys: list[str]):
     """Get value from dictionary with fallback."""
+    if not isinstance(data, dict):
+        return None
     value = None
 
     for key in keys:
@@ -36,60 +39,68 @@ def safeGetValue(data: dict, keys: list[str], defaultValue) -> str:
 
 @dataclass
 class DoAccountAuthResponseUser:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.country_abbr = getValue(data, ["country_abbr", "countryAbbr"])
         self.username = getValue(data, ["username"])
         self.nickname = getValue(data, ["nickname"])
 
-    country_abbr: str
-    username: str
-    nickname: str
+    country_abbr: str | None
+    username: str | None
+    nickname: str | None
 
 
 @dataclass
 class DoAccountAuthResponse:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.status = getValue(data, ["status"])
+        self.token = None
+        self.refresh_token = None
+        self.user = DoAccountAuthResponseUser({})
         if self.status == 1:
             self.token = getValue(data, ["token"])
             self.refresh_token = getValue(data, ["refresh_token", "refreshtoken"])
-            self.user = DoAccountAuthResponseUser(data["user"])
+            self.user = DoAccountAuthResponseUser(safeGetValue(data, ["user"], {}))
 
-    token: str
-    status: int
-    refresh_token: str
+    token: str | None
+    status: int | None
+    refresh_token: str | None
     user: DoAccountAuthResponseUser
 
 
 @dataclass
 class RefreshTokensResponseData:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.saas_token = getValue(data, ["saas_token", "saasToken"])
         self.cognito_token = getValue(data, ["cognito_token", "cognitoToken"])
         self.cognito_id = getValue(data, ["cognito_id", "cognitoId"])
         self.mqtt_endpoint = getValue(data, ["mqtt_endpoint", "mqttEndpoint"])
 
-    saas_token: str
-    cognito_token: str
-    cognito_id: str
-    mqtt_endpoint: str
+    saas_token: str | None
+    cognito_token: str | None
+    cognito_id: str | None
+    mqtt_endpoint: str | None
 
 
 @dataclass
 class RefreshTokensResponse:
-    def __init__(self, data: dict) -> None:
-        self.data = RefreshTokensResponseData(data["data"])
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
+        self.data = RefreshTokensResponseData(safeGetValue(data, ["data"], {}))
         self.code = getValue(data, ["code"])
         self.message = getValue(data, ["message"])
 
-    code: int
-    message: str
+    code: int | None
+    message: str | None
     data: RefreshTokensResponseData
 
 
 @dataclass
 class CloudUrlsResponseData:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.sso_region = getValue(data, ["sso_region"])
         self.cloud_region = getValue(data, ["cloud_region"])
         self.sso_url = getValue(data, ["sso_url"])
@@ -101,33 +112,35 @@ class CloudUrlsResponseData:
         self.cloud_url_emq = getValue(data, ["cloud_url_emq"])
         self.new_struct = getValue(data, ["new_struct", "newStruct"])
 
-    sso_region: str
-    cloud_region: str
-    sso_url: str
-    cloud_url: str
-    icon_resource_url: str
-    identity_pool_id: str
-    upload_web_url: str
-    device_url: str
-    cloud_url_emq: str
-    new_struct: int
+    sso_region: str | None
+    cloud_region: str | None
+    sso_url: str | None
+    cloud_url: str | None
+    icon_resource_url: str | None
+    identity_pool_id: str | None
+    upload_web_url: str | None
+    device_url: str | None
+    cloud_url_emq: str | None
+    new_struct: int | None
 
 
 @dataclass
 class CloudUrlsResponse:
-    def __init__(self, data: dict) -> None:
-        self.data = CloudUrlsResponseData(data["data"])
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
+        self.data = CloudUrlsResponseData(safeGetValue(data, ["data"], {}))
         self.code = getValue(data, ["code"])
         self.message = getValue(data, ["message"])
 
-    code: int
-    message: str
+    code: int | None
+    message: str | None
     data: CloudUrlsResponseData
 
 
 @dataclass
 class GetThingsResponseData:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.device_id = getValue(data, ["device_id", "deviceId"])
         self.product_key = getValue(data, ["product_key", "productKey"])
         self.platform = getValue(data, ["platform"])
@@ -135,173 +148,274 @@ class GetThingsResponseData:
         self.device_name = getValue(data, ["device_name", "deviceName"])
         self.category = getValue(data, ["category"])
         self.firmware_version = getValue(data, ["firmware_version", "firmwareVersion"])
-        self.is_online = int(getValue(data, ["is_online", "isOnline"]))
+        is_online_val = getValue(data, ["is_online", "isOnline"])
+        self.is_online = int(is_online_val) if is_online_val is not None else 0
         self.room = getValue(data, ["room"])
         self.type = getValue(data, ["type"])
         self.net_type = getValue(data, ["net_type", "netType"])
         self.device_type = getValue(data, ["device_type", "deviceType"])
-        if self.room is None:
-            if data["labels"] and len(data["labels"]) > 0:
-                for label in data["labels"]:
-                    if label["labelKey"] == "room":
-                        self.room = label["labelValue"]
-                        break
+        labels = safeGetValue(data, ["labels"], [])
+        if self.room is None and isinstance(labels, list):
+            for label in labels:
+                if isinstance(label, dict) and label.get("labelKey") == "room":
+                    self.room = label.get("labelValue")
+                    break
 
         if self.nick_name is None and self.room is not None:
             self.nick_name = self.room
 
-    device_id: str
-    platform: str
-    nick_name: str
-    device_name: str
-    category: str
-    firmware_version: str
+    device_id: str | None
+    platform: str | None
+    nick_name: str | None
+    device_name: str | None
+    category: str | None
+    firmware_version: str | None
     is_online: int
-    room: str
-    type: int
-    device_type: str
-    net_type: int
+    room: str | None
+    type: int | None
+    device_type: str | None
+    net_type: int | None
 
 
 @dataclass
 class GetThingsResponse:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.code = getValue(data, ["code"])
         self.message = getValue(data, ["message"])
-        self.data = [GetThingsResponseData(item) for item in data["data"]]
+        raw_data = safeGetValue(data, ["data"], [])
+        self.data = [
+            GetThingsResponseData(item)
+            for item in (raw_data if isinstance(raw_data, list) else [])
+        ]
 
-    code: int
-    message: str
+    code: int | None
+    message: str | None
     data: list[GetThingsResponseData]
 
 
 @dataclass
 class GetAwsCredentialsResponseCredentials:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.access_key_id = getValue(data, ["access_key_id", "AccessKeyId"])
-        self.expiration = int(getValue(data, ["expiration", "Expiration"]))
+        expiration_val = getValue(data, ["expiration", "Expiration"])
+        self.expiration = int(expiration_val) if expiration_val is not None else 0
         self.secret_key = getValue(data, ["secret_key", "SecretKey"])
         self.session_token = getValue(data, ["session_token", "SessionToken"])
 
-    access_key_id: str
+    access_key_id: str | None
     expiration: int
-    secret_key: str
-    session_token: str
+    secret_key: str | None
+    session_token: str | None
 
 
 @dataclass
 class GetAwsCredentialsResponse:
-    def __init__(self, data: dict) -> None:
-        self.Credentials = GetAwsCredentialsResponseCredentials(data["Credentials"])
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
+        self.Credentials = GetAwsCredentialsResponseCredentials(
+            safeGetValue(data, ["Credentials"], {})
+        )
         self.identity_id = getValue(data, ["IdentityId", "identity_id"])
 
-    identity_id: str
+    identity_id: str | None
     Credentials: GetAwsCredentialsResponseCredentials
 
 
 @dataclass
 class GetWorkTimeResponseDataItem:
-    def __init__(self, data: dict) -> None:
-        if data:
-            self.date = getValue(data, ["date"])
-            self.work_time = getValue(data, ["work_time", "workTime"])
-            self.ai_work_time = getValue(data, ["ai_work_time", "aiWorkTime"])
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
+        self.date = getValue(data, ["date"])
+        self.work_time = getValue(data, ["work_time", "workTime"])
+        self.ai_work_time = getValue(data, ["ai_work_time", "aiWorkTime"])
 
-    date: str
-    work_time: float
-    ai_work_time: float
+    date: str | None
+    work_time: float | None
+    ai_work_time: float | None
 
 @dataclass
 class GetWorkTimeResponseData:
-    def __init__(self, data: dict) -> None:
-        if data:
-            self.device_id = getValue(data, ["device_id", "deviceId"])
-            self.date = getValue(data, ["date"])
-            self.time_zone = getValue(data, ["time_zone", "timeZone"])
-            self.time_offset = getValue(data, ["time_offset", "timeOffset"])
-            self.current_total_work_time = GetWorkTimeResponseDataItem(safeGetValue(data, ["current_total_work_time","currentTotalWorkTime"],None))
-            self.before_total_work_time = GetWorkTimeResponseDataItem(safeGetValue(data, ["before_total_work_time","beforeTotalWorkTime"],None))
-            self.work_time_details = [GetWorkTimeResponseDataItem(item) for item in safeGetValue(data, ["work_time_details","workTimeDetails"],[])]
-        
-    device_id: str
-    date: str
-    time_zone: str
-    time_offset: str
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
+        self.device_id = getValue(data, ["device_id", "deviceId"])
+        self.date = getValue(data, ["date"])
+        self.time_zone = getValue(data, ["time_zone", "timeZone"])
+        self.time_offset = getValue(data, ["time_offset", "timeOffset"])
+        self.current_total_work_time = GetWorkTimeResponseDataItem(
+            safeGetValue(data, ["current_total_work_time", "currentTotalWorkTime"], None)
+        )
+        self.before_total_work_time = GetWorkTimeResponseDataItem(
+            safeGetValue(data, ["before_total_work_time", "beforeTotalWorkTime"], None)
+        )
+        raw_details = safeGetValue(data, ["work_time_details", "workTimeDetails"], [])
+        self.work_time_details = [
+            GetWorkTimeResponseDataItem(item)
+            for item in (raw_details if isinstance(raw_details, list) else [])
+        ]
+
+    device_id: str | None
+    date: str | None
+    time_zone: str | None
+    time_offset: str | None
     current_total_work_time: GetWorkTimeResponseDataItem
     before_total_work_time: GetWorkTimeResponseDataItem
     work_time_details: list[GetWorkTimeResponseDataItem]
     
 @dataclass
 class GetWorkTimeResponse:
-    def __init__(self, data: dict) -> None:        
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.code = getValue(data, ["code"])
         self.message = getValue(data, ["message"])
-        self.data = GetWorkTimeResponseData(safeGetValue(data, ["data"],{}))
+        self.data = GetWorkTimeResponseData(safeGetValue(data, ["data"], {}))
 
-    code: int
-    message: str
+    code: int | None
+    message: str | None
     data: GetWorkTimeResponseData
     
 
 
 @dataclass
 class GetEnergyConsumptioneResponseDataItem:
-    def __init__(self, data: dict) -> None:
-        if data:
-            self.date = getValue(data, ["date"])
-            self.consumption = getValue(data, ["consumption"])
-            self.ai_consumption = getValue(data, ["ai_consumption", "aiConsumption"])
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
+        self.date = getValue(data, ["date"])
+        self.consumption = getValue(data, ["consumption"])
+        self.ai_consumption = getValue(data, ["ai_consumption", "aiConsumption"])
 
-    date: str
-    consumption: float
-    ai_consumption: float
+    date: str | None
+    consumption: float | None
+    ai_consumption: float | None
 
 @dataclass
 class GetEnergyConsumptioneResponseDataResult:
-    def __init__(self, data: dict) -> None:
-        if data:
-            self.date = getValue(data, ["date"])
-            self.offline_electricity = getValue(data, ["offline_electricity", "offlineElectricity"])
-            self.total_electricity = getValue(data, ["total_electricity", "totalElectricity"])
-            self.online_electricity = getValue(data, ["online_electricity", "onlineElectricity"])
-            self.ai_electricity = getValue(data, ["ai_electricity", "aiElectricity"])
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
+        self.date = getValue(data, ["date"])
+        self.offline_electricity = getValue(data, ["offline_electricity", "offlineElectricity"])
+        self.total_electricity = getValue(data, ["total_electricity", "totalElectricity"])
+        self.online_electricity = getValue(data, ["online_electricity", "onlineElectricity"])
+        self.ai_electricity = getValue(data, ["ai_electricity", "aiElectricity"])
 
-    date: str
-    offline_electricity: float
-    total_electricity: float
-    online_electricity: float
-    ai_electricity: float
+    date: str | None
+    offline_electricity: float | None
+    total_electricity: float | None
+    online_electricity: float | None
+    ai_electricity: float | None
 
 
 @dataclass
 class GetEnergyConsumptioneResponseData:
-    def __init__(self, data: dict) -> None:    
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.device_id = getValue(data, ["device_id", "deviceId"])
         self.date = getValue(data, ["date"])
         self.time_zone = getValue(data, ["time_zone", "timeZone"])
         self.time_offset = getValue(data, ["time_offset", "timeOffset"])
-        self.curr_statistics_res = GetEnergyConsumptioneResponseDataResult(safeGetValue(data, ["curr_statistics_res","currStatisticsRes"],None))
-        self.before_statistics_res = GetEnergyConsumptioneResponseDataResult(safeGetValue(data, ["before_statistics_res","beforeStatisticsRes"],None))
-        self.consumption_details = [GetEnergyConsumptioneResponseDataItem(item) for item in safeGetValue(data, ["consumption_details","consumptionDetails"],[])]
-        
-    device_id: str
-    date: str
-    time_zone: str
-    time_offset: str
+        self.curr_statistics_res = GetEnergyConsumptioneResponseDataResult(
+            safeGetValue(data, ["curr_statistics_res", "currStatisticsRes"], None)
+        )
+        self.before_statistics_res = GetEnergyConsumptioneResponseDataResult(
+            safeGetValue(data, ["before_statistics_res", "beforeStatisticsRes"], None)
+        )
+        raw_details = safeGetValue(data, ["consumption_details", "consumptionDetails"], [])
+        self.consumption_details = [
+            GetEnergyConsumptioneResponseDataItem(item)
+            for item in (raw_details if isinstance(raw_details, list) else [])
+        ]
+
+    device_id: str | None
+    date: str | None
+    time_zone: str | None
+    time_offset: str | None
     curr_statistics_res: GetEnergyConsumptioneResponseDataResult
     before_statistics_res: GetEnergyConsumptioneResponseDataResult
-    work_time_details: list[GetEnergyConsumptioneResponseDataItem]
+    consumption_details: list[GetEnergyConsumptioneResponseDataItem]
     
 @dataclass
 class GetEnergyConsumptioneResponse:
-    def __init__(self, data: dict) -> None:
+    def __init__(self, data: dict | None) -> None:
+        data = data or {}
         self.code = getValue(data, ["code"])
         self.message = getValue(data, ["message"])
-        self.data = GetEnergyConsumptioneResponseData(safeGetValue(data, ["data"],{}))
+        self.data = GetEnergyConsumptioneResponseData(safeGetValue(data, ["data"], {}))
 
-    code: int
-    message: str
-    data: GetEnergyConsumptioneResponseData    
+    code: int | None
+    message: str | None
+    data: GetEnergyConsumptioneResponseData
+
+async def _post_json_or_none(
+    hass: HomeAssistant,
+    url: str,
+    payload: dict,
+    headers: dict[str, str],
+    caller_name: str,
+    verbose_logging: bool = False,
+) -> dict | None:
+    """POST JSON payload and return decoded JSON on HTTP 200, or None on error."""
+    httpx_client = get_async_client(hass)
+    try:
+        response = await httpx_client.post(url, json=payload, headers=headers, timeout=15)
+    except httpx.HTTPError as err:
+        _LOGGER.error("TCL-Service.%s HTTP error: %s", caller_name, err)
+        return None
+
+    if response.status_code != 200:
+        _LOGGER.error(
+            "TCL-Service.%s: HTTP %s - %s",
+            caller_name,
+            response.status_code,
+            response.text,
+        )
+        return None
+
+    try:
+        response_obj = response.json()
+    except ValueError as err:
+        _LOGGER.error("TCL-Service.%s invalid JSON response: %s", caller_name, err)
+        return None
+
+    if verbose_logging:
+        _LOGGER.info("TCL-Service.%s response: %s", caller_name, response_obj)
+    return response_obj
+
+
+async def _request_json_or_raise(
+    hass: HomeAssistant,
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    caller_name: str,
+    json_payload: dict | None = None,
+    verbose_logging: bool = False,
+) -> dict:
+    """Send HTTP request and return decoded JSON, raising on HTTP/status/JSON errors."""
+    httpx_client = get_async_client(hass)
+    try:
+        if method == "POST":
+            response = await httpx_client.post(
+                url, json=json_payload if json_payload is not None else {}, headers=headers, timeout=15
+            )
+        else:
+            response = await httpx_client.get(url, headers=headers, timeout=15)
+    except httpx.HTTPError as err:
+        _LOGGER.error("TCL-Service.%s HTTP error: %s", caller_name, err)
+        raise Exception(f"HTTP error at {caller_name}: {err}") from err
+
+    if response.status_code != 200:
+        raise Exception(f"Error at {caller_name}: {response.text}")
+
+    try:
+        response_obj = response.json()
+    except ValueError as err:
+        raise Exception(f"Invalid JSON at {caller_name}: {err}") from err
+
+    if verbose_logging:
+        _LOGGER.info("TCL-Service.%s response: %s", caller_name, response_obj)
+    return response_obj
+
 
 async def do_account_auth(
     hass: HomeAssistant,
@@ -309,7 +423,7 @@ async def do_account_auth(
     password: str,
     login_url: str,
     verbose_logging: bool = False,
-) -> DoAccountAuthResponse:
+) -> DoAccountAuthResponse | None:
     if verbose_logging:
         _LOGGER.info("TCL-Service.do_account_auth: %s", login_url)
     pw = hashlib.md5(password.encode("utf-8")).hexdigest()
@@ -334,13 +448,10 @@ async def do_account_auth(
         "content-type": "application/json; charset=UTF-8",
     }
 
-    httpx_client = get_async_client(hass)
-    response = await httpx_client.post(login_url, json=payload, headers=headers, timeout=15)
-
-    response_obj = response.json()
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.do_account_auth response: %s", response_obj)
-    if response.status_code == 200:
+    response_obj = await _post_json_or_none(
+        hass, login_url, payload, headers, "do_account_auth", verbose_logging
+    )
+    if response_obj is not None:
         authResponse = DoAccountAuthResponse(response_obj)
         if authResponse.status == 1:
             return authResponse
@@ -353,7 +464,7 @@ async def get_cloud_urls(
     username: str,
     token: str,
     verbose_logging: bool = False,
-) -> CloudUrlsResponse:
+) -> CloudUrlsResponse | None:
     if verbose_logging:
         _LOGGER.info("TCL-Service.get_cloud_urls: %s", cloud_urls)
 
@@ -364,12 +475,10 @@ async def get_cloud_urls(
         "content-type": "application/json; charset=UTF-8",
     }
 
-    httpx_client = get_async_client(hass)
-    response = await httpx_client.post(cloud_urls, json=payload, headers=headers, timeout=15)
-    response_obj = response.json()
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.get_cloud_urls response: %s", response_obj)
-    if response.status_code == 200:
+    response_obj = await _post_json_or_none(
+        hass, cloud_urls, payload, headers, "get_cloud_urls", verbose_logging
+    )
+    if response_obj is not None:
         return CloudUrlsResponse(response_obj)
     return None
 
@@ -381,7 +490,7 @@ async def refreshTokens(
     accessToken: str,
     appId: str,
     verbose_logging: bool = False,
-) -> RefreshTokensResponse:
+) -> RefreshTokensResponse | None:
     url = f"{refresh_tokens_url}/v3/auth/refresh_tokens"
     if verbose_logging:
         _LOGGER.info("TCL-Service.refreshTokens: %s", url)
@@ -398,12 +507,10 @@ async def refreshTokens(
         "accept-encoding": "gzip, deflate, br",
     }
 
-    httpx_client = get_async_client(hass)
-    response = await httpx_client.post(url, json=payload, headers=headers, timeout=15)
-    response_obj = response.json()
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.refreshTokens response: %s", response_obj)
-    if response.status_code == 200:
+    response_obj = await _post_json_or_none(
+        hass, url, payload, headers, "refreshTokens", verbose_logging
+    )
+    if response_obj is not None:
         return RefreshTokensResponse(response_obj)
     return None
 
@@ -413,7 +520,7 @@ async def get_aws_credentials(
     aws_region: str,
     cognitoToken: str,
     verbose_logging: bool = False,
-) -> GetAwsCredentialsResponse:
+) -> GetAwsCredentialsResponse | None:
     url = f"https://cognito-identity.{aws_region}.amazonaws.com/"
 
     if verbose_logging:
@@ -431,12 +538,10 @@ async def get_aws_credentials(
         "content-type": "application/x-amz-json-1.1",
     }
 
-    httpx_client = get_async_client(hass)
-    response = await httpx_client.post(url, json=payload, headers=headers, timeout=15)
-    response_obj = response.json()
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.get_aws_credentials response: %s", response_obj)
-    if response.status_code == 200:
+    response_obj = await _post_json_or_none(
+        hass, url, payload, headers, "get_aws_credentials", verbose_logging
+    )
+    if response_obj is not None:
         return GetAwsCredentialsResponse(response_obj)
     return None
 
@@ -472,15 +577,9 @@ async def get_things(
         "accept-encoding": "gzip, deflate, br",
     }    
 
-    httpx_client = get_async_client(hass)
-
-    response = await httpx_client.post(url, json={}, headers=headers, timeout=15)
-    if response.status_code != 200:
-        raise Exception("Error at get_things: " + response.text)
-    response_obj = response.json()
-    # _LOGGER.info("TCL-Service.get_things: %s", response_obj)
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.get_things response: %s", response_obj)
+    response_obj = await _request_json_or_raise(
+        hass, "POST", url, headers, "get_things", json_payload={}, verbose_logging=verbose_logging
+    )
     return GetThingsResponse(response_obj)
 
 
@@ -522,15 +621,9 @@ async def get_work_time(
         "accesstoken": saas_token,        
     }    
 
-    httpx_client = get_async_client(hass)
-
-    response = await httpx_client.get(url, headers=headers, timeout=15)
-    if response.status_code != 200:
-        raise Exception("Error at get_work_time: " + response.text)
-    response_obj = response.json()
-    # _LOGGER.info("TCL-Service.get_work_time: %s", response_obj)
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.get_work_time response: %s", response_obj)
+    response_obj = await _request_json_or_raise(
+        hass, "GET", url, headers, "get_work_time", verbose_logging=verbose_logging
+    )
     return GetWorkTimeResponse(response_obj)
 
 
@@ -550,7 +643,7 @@ async def get_energy_consumption(
         year:  /2025
         
     """
-    url = f"{device_url}/v3/ac/{deviceId}/power/consumption/info/{date_filter}"
+    url = f"{device_url}/v3/ac/{deviceId}/power/consumption/info{date_filter}"
     if verbose_logging:
         _LOGGER.info("TCL-Service.get_energy_consumption: %s", url)        
     
@@ -572,15 +665,9 @@ async def get_energy_consumption(
         "accesstoken": saas_token,   
     }    
 
-    httpx_client = get_async_client(hass)
-
-    response = await httpx_client.get(url, headers=headers, timeout=15)
-    if response.status_code != 200:
-        raise Exception("Error at get_energy_consumption: " + response.text)
-    response_obj = response.json()
-    # _LOGGER.info("TCL-Service.get_energy_consumption: %s", response_obj)
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.get_energy_consumption response: %s", response_obj)
+    response_obj = await _request_json_or_raise(
+        hass, "GET", url, headers, "get_energy_consumption", verbose_logging=verbose_logging
+    )
     return GetEnergyConsumptioneResponse(response_obj)
 
 @dataclass
@@ -637,20 +724,11 @@ async def get_config(
         "accept-encoding": "gzip, deflate, br",
     }
 
-    httpx_client = get_async_client(hass)
-    response = await httpx_client.post(url, json=payload, headers=headers, timeout=15)
-    if response.status_code != 200:
-        if verbose_logging:
-            _LOGGER.error(
-                "TCL-Service.get_config: HTTP %s - %s",
-                response.status_code,
-                response.text,
-            )
+    resp_json = await _post_json_or_none(
+        hass, url, payload, headers, "get_config", verbose_logging
+    )
+    if resp_json is None:
         return None
-
-    resp_json = response.json()
-    if verbose_logging:
-        _LOGGER.info("TCL-Service.get_config response: %s", resp_json)
 
     return ConfigGetResponse(resp_json)
 
