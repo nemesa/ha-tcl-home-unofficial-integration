@@ -99,7 +99,12 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        if not self.device:
+            return False
+        device = self.coordinator.get_device_by_id(self.device.device_id)
+        if not device:
+            return False
+        self.device = device
         new_state = self.is_on_fn(self.device)
         if self.type == "IsOnline" and new_state != self.prev_state:
             self.hass.async_create_task(self.coordinator.async_refresh())
@@ -132,7 +137,12 @@ class BinarySensorHandlerOccupancy(TclEntityBase, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        if not self.device:
+            return False
+        device = self.coordinator.get_device_by_id(self.device.device_id)
+        if not device:
+            return False
+        self.device = device
         return self.is_on_fn(self.device)
 
 

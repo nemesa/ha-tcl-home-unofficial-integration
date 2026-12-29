@@ -83,6 +83,8 @@ class DesiredStateHandlerForSwitch:
                 return await self.SWITCH_SCREEN_SWITCH(value=value)
 
     def is_allowed(self) -> bool:
+        if not self.device or not self.device.data:
+            return False
         mode = self.device.mode_value_to_enum_mapp.get(
             self.device.data.work_mode, ModeEnum.AUTO
         )
@@ -729,7 +731,12 @@ class SwitchHandler(TclEntityBase, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        if not self.device:
+            return False
+        device = self.coordinator.get_device_by_id(self.device.device_id)
+        if not device:
+            return False
+        self.device = device
         self.iot_handler.refreshDevice(self.device)
         return self.is_on_fn(self.device)
 
@@ -818,8 +825,13 @@ class DynamicSwitchHandler(SwitchHandler, SwitchEntity):
 
     @property
     def available(self) -> bool:
+        if not self.device:
+            return False
         if self.device.is_online:
-            self.device = self.coordinator.get_device_by_id(self.device.device_id)
+            device = self.coordinator.get_device_by_id(self.device.device_id)
+            if not device:
+                return False
+            self.device = device
             self.iot_handler.refreshDevice(self.device)
             return self.iot_handler.is_allowed()
         return False
