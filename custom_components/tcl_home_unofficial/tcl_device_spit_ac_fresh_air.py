@@ -39,8 +39,13 @@ class TCL_SplitAC_Fresh_Air_DeviceData:
         self.external_unit_coil_temperature     = float(try_get_value(delta, aws_thing_state, "externalUnitCoilTemperature", -1))
         self.external_unit_temperature          = float(try_get_value(delta, aws_thing_state, "externalUnitTemperature", -1))
         self.external_unit_exhaust_temperature  = float(try_get_value(delta, aws_thing_state, "externalUnitExhaustTemperature", -1))
-        self.tvoc_level                         = int(try_get_value(delta, aws_thing_state, "sensorTVOC", {"level":-1, "value":0.1}).get("level", -1))
-        self.tvoc_value                         = float(try_get_value(delta, aws_thing_state, "sensorTVOC", {"level":-1, "value":0.1}).get("value", 0.1))
+        sensor_tvoc = try_get_value(
+            delta, aws_thing_state, "sensorTVOC", {"level": -1, "value": 0.1}
+        )
+        if not isinstance(sensor_tvoc, dict):
+            sensor_tvoc = {}
+        self.tvoc_level = int(sensor_tvoc.get("level", -1))
+        self.tvoc_value = float(sensor_tvoc.get("value", 0.1))
 
     device_id: str
     power_switch: int | bool

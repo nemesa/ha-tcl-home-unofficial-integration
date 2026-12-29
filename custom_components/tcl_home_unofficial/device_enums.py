@@ -55,6 +55,8 @@ def getUpAndDownAirSupplyVector(
             return UpAndDownAirSupplyVectorEnum.LOWER_FIX
         case 13:
             return UpAndDownAirSupplyVectorEnum.BOTTOM_FIX
+        case _:
+            return UpAndDownAirSupplyVectorEnum.NOT_SET
 
 
 class LeftAndRightAirSupplyVectorEnum(StrEnum):
@@ -94,6 +96,8 @@ def getLeftAndRightAirSupplyVector(
             return LeftAndRightAirSupplyVectorEnum.CENTER_RIGHT_FIX
         case 13:
             return LeftAndRightAirSupplyVectorEnum.RIGHT_FIX
+        case _:
+            return LeftAndRightAirSupplyVectorEnum.NOT_SET
 
 
 class SleepModeEnum(StrEnum):
@@ -112,6 +116,8 @@ def getSleepMode(sleep: int | float) -> SleepModeEnum:
         case 3:
             return SleepModeEnum.CHILD
         case 0:
+            return SleepModeEnum.OFF
+        case _:
             return SleepModeEnum.OFF
 
 
@@ -309,7 +315,7 @@ def getWindFeeling(soft_wind: int) -> WindFeelingEnum:
             return WindFeelingEnum.SHOWER
         case 3:
             return WindFeelingEnum.CARPET
-        case 3:
+        case 4:
             return WindFeelingEnum.SURROUND
         case 0:
             return WindFeelingEnum.NONE
@@ -334,6 +340,8 @@ def getGeneratorMode(generator_mode: int) -> GeneratorModeEnum:
             return GeneratorModeEnum.L3
         case 0:
             return GeneratorModeEnum.NONE
+        case _:
+            return GeneratorModeEnum.NONE
 
 
 class WindSpeedLowMediumHigh(StrEnum):
@@ -342,7 +350,7 @@ class WindSpeedLowMediumHigh(StrEnum):
     HIGH = "High"
 
 
-def getWindSpeedLowMediumHigh(windSpeed: int) -> GeneratorModeEnum:
+def getWindSpeedLowMediumHigh(windSpeed: int) -> WindSpeedLowMediumHigh:
     match windSpeed:
         case 0:
             return WindSpeedLowMediumHigh.LOW
@@ -350,7 +358,7 @@ def getWindSpeedLowMediumHigh(windSpeed: int) -> GeneratorModeEnum:
             return WindSpeedLowMediumHigh.MEDIUM
         case 2:
             return WindSpeedLowMediumHigh.HIGH
-    return GeneratorModeEnum.LOW
+    return WindSpeedLowMediumHigh.LOW
 
 
 class AirPurifierFanWindSpeedEnum(StrEnum):

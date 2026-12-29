@@ -85,11 +85,9 @@ def handle_window_ac_mode_change(
             desired_state["windSpeed"] = 0
             desired_state["sleep"] = 0
         case ModeEnum.COOL:
-            desired_state["ECO"] = 1
             desired_state["windSpeed"] = 0
             desired_state["sleep"] = 0
         case ModeEnum.DEHUMIDIFICATION:
-            desired_state["ECO"] = 1
             desired_state["windSpeed"] = 2
             desired_state["sleep"] = 0
         case ModeEnum.FAN:

@@ -68,6 +68,9 @@ def pick_best_plugin_record(
         if(r.get("deviceId","") == device_id and r.get("productKey","") == product_key) and r.get("plugInVersion","") != "":
             filtered_records.append(r)
 
+    if not filtered_records:
+        return None
+
     return max(filtered_records, key=lambda r: _version_key(r.get("plugInVersion")))
 
 

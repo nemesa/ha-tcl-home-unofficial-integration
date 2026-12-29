@@ -102,7 +102,9 @@ def getSupportedFeatures(
     device_type: DeviceTypeEnum,aws_thing_state_reported: dict[str, any],device_storage: dict[str, any] | None = None,
 ) -> list[DeviceFeatureEnum]:
     try:
-        capabilities = aws_thing_state_reported.get("capabilities", [])
+        capabilities = aws_thing_state_reported.get("capabilities")
+        if not isinstance(capabilities, list):
+            capabilities = []
         has_power_consumption_data = False
         has_work_time_data = False
         has_rn_probe_data = False
@@ -157,9 +159,6 @@ def getSupportedFeatures(
 
                 if has_property(aws_thing_state_reported, "ECO"):
                     features.append(DeviceFeatureEnum.SWITCH_ECO)
-
-                if has_property(aws_thing_state_reported, "windSpeed"):
-                    features.append(DeviceFeatureEnum.SELECT_WIND_SPEED)
 
                 if has_property(aws_thing_state_reported, "verticalSwitch") and has_property(aws_thing_state_reported, "horizontalSwitch"):
                     features.append(DeviceFeatureEnum.INTERNAL_HAS_SWING_SWITCH)
