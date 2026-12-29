@@ -14,6 +14,26 @@ from homeassistant.helpers.httpx_client import get_async_client
 _LOGGER = logging.getLogger(__name__)
 
 
+class TclAuthError(Exception):
+    """Raised when TCL authentication or token refresh fails due to invalid credentials."""
+
+
+class TclConnectionError(Exception):
+    """Raised when TCL API is unreachable or returns a transient/server error."""
+
+
+def _parse_json_response(response, context: str) -> dict:
+    """Validate HTTP status and parse JSON without misclassifying 5xx as auth errors."""
+    if response.status_code in (401, 403):
+        raise TclAuthError(f"{context} unauthorized (HTTP {response.status_code})")
+    if response.status_code != 200:
+        raise TclConnectionError(f"{context} failed (HTTP {response.status_code})")
+    try:
+        return response.json()
+    except ValueError as err:
+        raise TclConnectionError(f"{context} returned invalid JSON") from err
+
+
 def getValue(data: dict, keys: list[str]) -> str:
     """Get value from dictionary with fallback."""
     value = None
@@ -337,14 +357,13 @@ async def do_account_auth(
     httpx_client = get_async_client(hass)
     response = await httpx_client.post(login_url, json=payload, headers=headers, timeout=15)
 
-    response_obj = response.json()
+    response_obj = _parse_json_response(response, "do_account_auth")
     if verbose_logging:
         _LOGGER.info("TCL-Service.do_account_auth response: %s", response_obj)
-    if response.status_code == 200:
-        authResponse = DoAccountAuthResponse(response_obj)
-        if authResponse.status == 1:
-            return authResponse
-    return None
+    authResponse = DoAccountAuthResponse(response_obj)
+    if authResponse.status == 1 and getattr(authResponse, "token", None):
+        return authResponse
+    raise TclAuthError(f"Account auth rejected (status={authResponse.status})")
 
 
 async def get_cloud_urls(
@@ -366,12 +385,10 @@ async def get_cloud_urls(
 
     httpx_client = get_async_client(hass)
     response = await httpx_client.post(cloud_urls, json=payload, headers=headers, timeout=15)
-    response_obj = response.json()
+    response_obj = _parse_json_response(response, "get_cloud_urls")
     if verbose_logging:
         _LOGGER.info("TCL-Service.get_cloud_urls response: %s", response_obj)
-    if response.status_code == 200:
-        return CloudUrlsResponse(response_obj)
-    return None
+    return CloudUrlsResponse(response_obj)
 
 
 async def refreshTokens(
@@ -400,12 +417,14 @@ async def refreshTokens(
 
     httpx_client = get_async_client(hass)
     response = await httpx_client.post(url, json=payload, headers=headers, timeout=15)
-    response_obj = response.json()
+    response_obj = _parse_json_response(response, "refreshTokens")
     if verbose_logging:
         _LOGGER.info("TCL-Service.refreshTokens response: %s", response_obj)
-    if response.status_code == 200:
-        return RefreshTokensResponse(response_obj)
-    return None
+    if not isinstance(response_obj.get("data"), dict):
+        raise TclAuthError(
+            f"refreshTokens rejected (code={response_obj.get('code')}, message={response_obj.get('message')})"
+        )
+    return RefreshTokensResponse(response_obj)
 
 
 async def get_aws_credentials(
@@ -433,12 +452,14 @@ async def get_aws_credentials(
 
     httpx_client = get_async_client(hass)
     response = await httpx_client.post(url, json=payload, headers=headers, timeout=15)
-    response_obj = response.json()
+    if response.status_code == 400 and "NotAuthorizedException" in getattr(
+        response, "text", ""
+    ):
+        raise TclAuthError("AWS Cognito NotAuthorizedException")
+    response_obj = _parse_json_response(response, "get_aws_credentials")
     if verbose_logging:
         _LOGGER.info("TCL-Service.get_aws_credentials response: %s", response_obj)
-    if response.status_code == 200:
-        return GetAwsCredentialsResponse(response_obj)
-    return None
+    return GetAwsCredentialsResponse(response_obj)
 
 
 async def get_things(
@@ -475,9 +496,7 @@ async def get_things(
     httpx_client = get_async_client(hass)
 
     response = await httpx_client.post(url, json={}, headers=headers, timeout=15)
-    if response.status_code != 200:
-        raise Exception("Error at get_things: " + response.text)
-    response_obj = response.json()
+    response_obj = _parse_json_response(response, "get_things")
     # _LOGGER.info("TCL-Service.get_things: %s", response_obj)
     if verbose_logging:
         _LOGGER.info("TCL-Service.get_things response: %s", response_obj)

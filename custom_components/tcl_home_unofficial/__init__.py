@@ -6,8 +6,10 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
 from .aws_iot import AwsIot
+from .tcl import TclAuthError
 from .config_entry import (
     New_NameConfigEntry,
     RuntimeData,
@@ -71,14 +73,21 @@ async def async_setup_entry(
         _LOGGER.info("Setup.async_setup_entry session_manager.clear_storage")
     await aws_iot.get_session_manager().clear_storage()
 
-    if configData.verbose_setup_logging:
-        _LOGGER.info("Setup.async_setup_entry aws_iot.async_init")
-    await aws_iot.async_init()
+    try:
+        if configData.verbose_setup_logging:
+            _LOGGER.info("Setup.async_setup_entry aws_iot.async_init")
+        await aws_iot.async_init()
 
-    if configData.verbose_setup_logging:
-        _LOGGER.info("Setup.async_setup_entry aws_iot.get_all_things")
+        if configData.verbose_setup_logging:
+            _LOGGER.info("Setup.async_setup_entry aws_iot.get_all_things")
 
-    things = await aws_iot.get_all_things()
+        things = await aws_iot.get_all_things()
+    except TclAuthError as err:
+        raise ConfigEntryAuthFailed(f"Authentication failed: {err}") from err
+    except Exception as err:
+        raise ConfigEntryNotReady(
+            f"Error communicating with TCL API during setup: {err}"
+        ) from err
 
     if configData.verbose_setup_logging:
         _LOGGER.info("Setup.async_setup_entry aws_iot.get_all_things result %s", things)
