@@ -215,14 +215,14 @@ class DesiredStateHandlerForSwitch:
         desired_state = {"ECO": value}
 
         if (
-            DeviceFeatureEnum.INTERNAL_HAS_TURBO_PROPERTY
+            value == 1
+            and DeviceFeatureEnum.INTERNAL_HAS_TURBO_PROPERTY
             in self.device.supported_features
             and DeviceFeatureEnum.INTERNAL_HAS_HIGHTEMPERATUREWIND_PROPERTY
             in self.device.supported_features
             and DeviceFeatureEnum.INTERNAL_HAS_SILENCESWITCH_PROPERTY
             in self.device.supported_features
         ):
-            desired_state["highTemperatureWind"] = 0
             desired_state["highTemperatureWind"] = 0
             desired_state["silenceSwitch"] = 0
             desired_state["windSpeed"] = 0
