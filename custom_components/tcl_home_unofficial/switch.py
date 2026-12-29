@@ -321,7 +321,9 @@ async def async_setup_entry(
                         if device and device.data and device.data.power_switch == 1
                         else "mdi:power-plug-off"
                     ),
-                    is_on_fn=lambda device: device.data.power_switch,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.power_switch == 1
+                    ),
                 )
             )
 
@@ -338,7 +340,9 @@ async def async_setup_entry(
                         "mdi:shield-check" if device and device.data and device.data.shield_switch == 1 
                         else "mdi:shield-off"
                     ),
-                    is_on_fn=lambda device: device.data.shield_switch,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.shield_switch == 1
+                    ),
                 )
             )
 
@@ -355,7 +359,9 @@ async def async_setup_entry(
                         "mdi:atom-variant" if device and device.data and device.data.anion_switch == 1 
                         else "mdi:atom-variant"
                     ),
-                    is_on_fn=lambda device: device.data.anion_switch,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.anion_switch == 1
+                    ),
                 )
             )
 
@@ -373,7 +379,9 @@ async def async_setup_entry(
                         if device and device.data and device.data.panel_light_auto_off == 1
                         else "mdi:lightbulb-off-outline"
                     ),
-                    is_on_fn=lambda device: device.data.panel_light_auto_off,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.panel_light_auto_off == 1
+                    ),
                 )
             )
 
@@ -391,7 +399,9 @@ async def async_setup_entry(
                         if device and device.data and device.data.screen_switch == 1
                         else "mdi:lightbulb-off-outline"
                     ),
-                    is_on_fn=lambda device: device.data.screen_switch,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.screen_switch == 1
+                    ),
                 )
             )
 
@@ -408,7 +418,9 @@ async def async_setup_entry(
                         "mdi:human-child" if device and device.data and device.data.child_lock_switch == 1 
                         else "mdi:human-child"
                     ),
-                    is_on_fn=lambda device: device.data.child_lock_switch,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.child_lock_switch == 1
+                    ),
                 )
             )
 
@@ -426,7 +438,9 @@ async def async_setup_entry(
                         if device and device.data and device.data.beep_switch == 1
                         else "mdi:volume-off"
                     ),
-                    is_on_fn=lambda device: device.data.beep_switch,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.beep_switch == 1
+                    ),
                 )
             )
 
@@ -442,7 +456,9 @@ async def async_setup_entry(
                     icon_fn=lambda device: (
                         "mdi:leaf" if device and device.data and device.data.eco == 1 else "mdi:leaf-off"
                     ),
-                    is_on_fn=lambda device: device.data.eco,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.eco == 1
+                    ),
                 )
             )
 
@@ -458,7 +474,9 @@ async def async_setup_entry(
                     icon_fn=lambda device: (
                         "mdi:leaf" if device and device.data and device.data.ai_eco == 1 else "mdi:leaf-off"
                     ),
-                    is_on_fn=lambda device: device.data.ai_eco,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.ai_eco == 1
+                    ),
                 )
             )
 
@@ -472,7 +490,9 @@ async def async_setup_entry(
                     type="8CHeating",
                     name="8 °C Heating",
                     icon_fn=lambda device: "mdi:numeric-8-circle-outline",
-                    is_on_fn=lambda device: device.data.eight_add_hot,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.eight_add_hot == 1
+                    ),
                 )
             )
 
@@ -488,7 +508,9 @@ async def async_setup_entry(
                     icon_fn=lambda device: (
                         "mdi:heart" if device and device.data and device.data.healthy == 1 else "mdi:heart-off"
                     ),
-                    is_on_fn=lambda device: device.data.healthy,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.healthy == 1
+                    ),
                 )
             )
 
@@ -506,7 +528,9 @@ async def async_setup_entry(
                         if device and device.data and device.data.anti_moldew == 1
                         else "mdi:water-off-outline"
                     ),
-                    is_on_fn=lambda device: device.data.anti_moldew,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.anti_moldew == 1
+                    ),
                 )
             )
 
@@ -524,7 +548,9 @@ async def async_setup_entry(
                         if device and device.data and device.data.screen == 1
                         else "mdi:lightbulb-off-outline"
                     ),
-                    is_on_fn=lambda device: device.data.screen,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.screen == 1
+                    ),
                 )
             )
 
@@ -538,7 +564,9 @@ async def async_setup_entry(
                     type="LightSense",
                     name="Light Sense",
                     icon_fn=lambda device: "mdi:theme-light-dark",
-                    is_on_fn=lambda device: device.data.light_sense,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.light_sense == 1
+                    ),
                 )
             )
 
@@ -552,7 +580,9 @@ async def async_setup_entry(
                     type="SwingWind",
                     name="Up and down wind",
                     icon_fn=lambda device: "mdi:swap-vertical",
-                    is_on_fn=lambda device: device.data.swing_wind,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.swing_wind == 1
+                    ),
                 )
             )
 
@@ -566,7 +596,9 @@ async def async_setup_entry(
                     type="Sleep",
                     name="Sleep",
                     icon_fn=lambda device: "mdi:sleep",
-                    is_on_fn=lambda device: device.data.sleep,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.sleep == 1
+                    ),
                 )
             )
 
@@ -580,7 +612,9 @@ async def async_setup_entry(
                     type="SoftWind",
                     name="Soft Wind",
                     icon_fn=lambda device: "mdi:weather-dust",
-                    is_on_fn=lambda device: device.data.soft_wind,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.soft_wind == 1
+                    ),
                 )
             )
 
@@ -598,7 +632,9 @@ async def async_setup_entry(
                         if device and device.data and device.data.new_wind_switch == 1
                         else "mdi:window-closed-variant"
                     ),
-                    is_on_fn=lambda device: device.data.new_wind_switch,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.new_wind_switch == 1
+                    ),
                 )
             )
 

@@ -38,10 +38,10 @@ async def async_setup_entry(
                 name="Is Online",
                 icon_fn=lambda device: (
                     "mdi:cloud-check-outline"
-                    if device.is_online == 1
+                    if device and device.is_online == 1
                     else "mdi:cloud-cancel-outline"
                 ),
-                is_on_fn=lambda device: device.is_online,
+                is_on_fn=lambda device: bool(device and device.is_online),
                 is_available_fn=lambda device: True,
             )
         )
@@ -58,10 +58,12 @@ async def async_setup_entry(
                     name="Is Water Bucket Full",
                     icon_fn=lambda device: (
                         "mdi:bucket"
-                        if 5 in device.data.error_code
+                        if device and device.data and device.data.error_code and 5 in device.data.error_code
                         else "mdi:bucket-outline"
                     ),
-                    is_on_fn=lambda device: 5 in device.data.error_code,
+                    is_on_fn=lambda device: bool(
+                        device and device.data and device.data.error_code and 5 in device.data.error_code
+                    ),
                 )
             )
 
