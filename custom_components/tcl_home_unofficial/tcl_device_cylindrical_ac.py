@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from homeassistant.core import HomeAssistant
 
 from .calculations import try_get_value
-from .data_storage import get_stored_data, safe_set_value, set_stored_data, setup_common_init_values
+from .data_storage import apply_common_ac_mode_change, init_stored_device_data
 from .device_enums import ModeEnum
 from .device_features import DeviceFeatureEnum
 
@@ -98,6 +98,26 @@ class TCL_CylindricalAC_DeviceData:
     error_code: list[int]
 
 
+_DEFAULT_STORED_DATA = (
+    ("user_config.behavior.memorize_temp_by_mode", False),
+    ("user_config.behavior.memorize_fan_speed_by_mode", False),
+    ("user_config.behavior.silent_beep_when_turn_on", False),
+    ("user_config.settings.native_temp_step", 1.0),
+    ("user_config.settings.min_temp", 16),
+    ("user_config.settings.max_temp", 31),
+    ("target_temperature.Cool.value", 24),
+    ("target_temperature.Heat.value", 24),
+    ("target_temperature.Dehumidification.value", 24),
+    ("target_temperature.Fan.value", 24),
+    ("target_temperature.Auto.value", 24),
+    ("fan_speed.Cool.value", "Auto"),
+    ("fan_speed.Heat.value", "Auto"),
+    ("fan_speed.Dehumidification.value", "Auto"),
+    ("fan_speed.Fan.value", "Auto"),
+    ("fan_speed.Auto.value", "Auto"),
+)
+
+
 async def get_stored_cylindrical_ac_data(
     hass: HomeAssistant, device_id: str
 ) -> dict[str, any]:
@@ -106,42 +126,7 @@ async def get_stored_cylindrical_ac_data(
     These stored values remember user preferences across restarts,
     e.g. the last temperature set in each mode, or the fan speed per mode.
     """
-    need_save = False
-    stored_data = await get_stored_data(hass, device_id)
-    if stored_data is None:
-        stored_data = {}
-        need_save = True
-
-    # Common init values shared across all device types
-    stored_data, need_save = setup_common_init_values(stored_data)
-
-    # User-configurable behaviors (can be toggled via HA switches)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_temp_by_mode", False)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_fan_speed_by_mode", False)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.silent_beep_when_turn_on", False)
-
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.native_temp_step", 1.0)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.min_temp", 16)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.max_temp", 31)
-
-    # Default temperatures per mode
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Cool.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Heat.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Dehumidification.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Fan.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Auto.value", 24)
-
-    # Default fan speed per mode
-    default_wind_speed = "Auto"
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Cool.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Heat.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Dehumidification.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Fan.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Auto.value", default_wind_speed)
-
-    if need_save:
-        await set_stored_data(hass, device_id, stored_data)
-    return stored_data
+    return await init_stored_device_data(hass, device_id, _DEFAULT_STORED_DATA)
 
 
 def handle_cylindrical_ac_mode_change(
@@ -154,30 +139,4 @@ def handle_cylindrical_ac_mode_change(
     The workMode integer value is already set by the caller via mode_enum_to_value_mapp.
     This function adds mode-specific side effects.
     """
-    match value:
-        case ModeEnum.AUTO:
-            # Auto mode: let the device decide fan speed
-            if DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features:
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0
-        case ModeEnum.COOL:
-            # Cool mode: set target temperature from stored preferences
-            if DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features:
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0
-        case ModeEnum.DEHUMIDIFICATION:
-            # Dehumidification: fixed fan speed, device controls temperature
-            if DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features:
-                desired_state["windSpeed7Gear"] = 2
-                desired_state["windSpeedAutoSwitch"] = 0
-        case ModeEnum.FAN:
-            # Fan only: no compressor, auto fan speed
-            if DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features:
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0
-        case ModeEnum.HEAT:
-            # Heat mode: similar to cool but with heating
-            if DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features:
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0
-    return desired_state
+    return apply_common_ac_mode_change(desired_state, value, supported_features)

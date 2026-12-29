@@ -6,6 +6,7 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -43,6 +44,7 @@ async def async_setup_entry(
                 ),
                 is_on_fn=lambda device: device.is_online,
                 is_available_fn=lambda device: True,
+                entity_category=EntityCategory.DIAGNOSTIC,
             )
         )
         if (
@@ -78,6 +80,7 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
         name: str,
         icon_fn: lambda device: str,
         is_on_fn: lambda device: bool,
+        entity_category: EntityCategory | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.hass=hass
@@ -85,6 +88,8 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
         self.type = type
         self.icon_fn = icon_fn
         self.is_on_fn = is_on_fn
+        if entity_category is not None:
+            self._attr_entity_category = entity_category
         self.prev_state = self.is_on_fn(self.device)
 
     @property
@@ -97,7 +102,6 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         new_state = self.is_on_fn(self.device)
         if self.type == "IsOnline" and new_state != self.prev_state:
             self.hass.async_create_task(self.coordinator.async_refresh())
@@ -130,7 +134,6 @@ class BinarySensorHandlerOccupancy(TclEntityBase, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         return self.is_on_fn(self.device)
 
 
@@ -147,6 +150,7 @@ class DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
         icon_fn: lambda device: str,
         is_on_fn: lambda device: bool,
         is_available_fn: lambda device: bool,
+        entity_category: EntityCategory | None = None,
     ) -> None:
         BinarySensorHandler.__init__(
             self,
@@ -157,6 +161,7 @@ class DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
             name=name,
             icon_fn=icon_fn,
             is_on_fn=is_on_fn,
+            entity_category=entity_category,
         )
         self.is_available_fn = is_available_fn
 

@@ -687,14 +687,16 @@ class SwitchHandler(TclEntityBase, SwitchEntity):
     def device_class(self) -> str:
         return SwitchDeviceClass.SWITCH
 
+    def refresh_device(self) -> None:
+        super().refresh_device()
+        self.iot_handler.refreshDevice(self.device)
+
     @property
     def icon(self):
         return self.icon_fn(self.device)
 
     @property
     def is_on(self) -> bool | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
         return self.is_on_fn(self.device)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -730,11 +732,10 @@ class ConfigSwitchHandler(TclEntityBase, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         return safe_get_value(self.device.storage, self.config_path, False)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.refresh_device()
 
         storage_data, need_save = safe_set_value(
             self.device.storage, self.config_path, True, overwrite_if_exists=True
@@ -745,7 +746,7 @@ class ConfigSwitchHandler(TclEntityBase, SwitchEntity):
         await self.coordinator.async_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.refresh_device()
 
         storage_data, need_save = safe_set_value(
             self.device.storage, self.config_path, False, overwrite_if_exists=True
@@ -783,7 +784,5 @@ class DynamicSwitchHandler(SwitchHandler, SwitchEntity):
     @property
     def available(self) -> bool:
         if self.device.is_online:
-            self.device = self.coordinator.get_device_by_id(self.device.device_id)
-            self.iot_handler.refreshDevice(self.device)
             return self.iot_handler.is_allowed()
         return False

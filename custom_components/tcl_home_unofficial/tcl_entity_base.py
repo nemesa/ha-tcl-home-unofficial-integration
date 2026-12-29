@@ -16,14 +16,21 @@ class TclEntityBase(CoordinatorEntity):
     ) -> None:
         super().__init__(coordinator)
         self.device = device
+        self._device_id = device.device_id
         self.type = type
         self._name = name
         self._attr_has_entity_name = True
         self._attr_unique_id = f"{DOMAIN}-{type}-{device.device_id}"
 
+    def refresh_device(self) -> None:
+        """Refresh cached device reference from the coordinator."""
+        device = self.coordinator.get_device_by_id(self._device_id)
+        if device is not None:
+            self.device = device
+
     @callback
     def _handle_coordinator_update(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+        self.refresh_device()
         self.async_write_ha_state()
 
     @property

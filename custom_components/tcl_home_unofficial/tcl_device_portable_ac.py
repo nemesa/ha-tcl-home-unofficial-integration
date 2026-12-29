@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 
 from .calculations import celsius_to_fahrenheit
 from .calculations import try_get_value
-from .data_storage import get_stored_data, safe_set_value, set_stored_data,setup_common_init_values
+from .data_storage import init_stored_device_data
 from .device_enums import ModeEnum
 from .device_features import DeviceFeatureEnum
 
@@ -39,35 +39,25 @@ class TCL_PortableAC_DeviceData:
     current_temperature: int
 
 
+_DEFAULT_STORED_DATA = (
+    ("user_config.behavior.memorize_temp_by_mode", False),
+    ("user_config.behavior.memorize_fan_speed_by_mode", False),
+    ("user_config.behavior.silent_beep_when_turn_on", False),
+    ("user_config.settings.native_temp_step", 1.0),
+    ("user_config.settings.min_temp", 18),
+    ("user_config.settings.max_temp", 32),
+    ("target_temperature.Cool.value", 22),
+    ("fan_speed.Cool.value", "Auto"),
+    ("fan_speed.Dehumidification.value", "Auto"),
+    ("fan_speed.Fan.value", "Auto"),
+    ("fan_speed.Auto.value", "Auto"),
+)
+
+
 async def get_stored_portable_ac_data(
     hass: HomeAssistant, device_id: str
 ) -> dict[str, any]:
-    need_save = False
-    stored_data = await get_stored_data(hass, device_id)
-    if stored_data is None:
-        stored_data = {}
-        need_save = True
-
-    stored_data, need_save = setup_common_init_values(stored_data)
-    
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_temp_by_mode", False)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_fan_speed_by_mode", False)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.silent_beep_when_turn_on", False)
-
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.native_temp_step", 1.0)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.min_temp", 18)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.max_temp", 32)
-
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Cool.value", 22)
-
-    default_wind_speed = "Auto"
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Cool.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Dehumidification.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Fan.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Auto.value", default_wind_speed)
-    if need_save:
-        await set_stored_data(hass, device_id, stored_data)
-    return stored_data
+    return await init_stored_device_data(hass, device_id, _DEFAULT_STORED_DATA)
 
 
 def handle_portable_ac_mode_change(desired_state:dict, value:ModeEnum, supported_features: list[DeviceFeatureEnum], stored_data: dict) -> dict:

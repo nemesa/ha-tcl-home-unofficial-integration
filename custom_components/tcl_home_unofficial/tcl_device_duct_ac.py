@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from homeassistant.core import HomeAssistant
 
 from .calculations import try_get_value
-from .data_storage import get_stored_data, safe_set_value, set_stored_data,setup_common_init_values
+from .data_storage import apply_common_ac_mode_change, init_stored_device_data
 from .device_enums import ModeEnum
 from .device_features import DeviceFeatureEnum
 
@@ -47,71 +47,41 @@ class TCL_DuctAC_DeviceData:
     external_unit_temperature: int
 
 
+_DEFAULT_STORED_DATA = (
+    ("user_config.behavior.memorize_temp_by_mode", True),
+    ("user_config.behavior.memorize_fan_speed_by_mode", False),
+    ("user_config.behavior.silent_beep_when_turn_on", False),
+    ("user_config.settings.native_temp_step", 1.0),
+    ("user_config.settings.min_temp", 16),
+    ("user_config.settings.max_temp", 31),
+    ("target_temperature.Cool.value", 24),
+    ("target_temperature.Heat.value", 36),
+    ("target_temperature.Dehumidification.value", 24),
+    ("target_temperature.Fan.value", 24),
+    ("target_temperature.Auto.value", 24),
+    ("fan_speed.Cool.value", "Auto"),
+    ("fan_speed.Heat.value", "Auto"),
+    ("fan_speed.Dehumidification.value", "Auto"),
+    ("fan_speed.Fan.value", "Auto"),
+    ("fan_speed.Auto.value", "Auto"),
+)
+
+
 async def get_stored_duct_ac_data(
     hass: HomeAssistant, device_id: str
 ) -> dict[str, any]:
-    need_save = False
-    stored_data = await get_stored_data(hass, device_id)
-    if stored_data is None:
-        stored_data = {}
-        need_save = True
-    stored_data, need_save = setup_common_init_values(stored_data)
-        
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_temp_by_mode", True)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.memorize_fan_speed_by_mode", False)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.behavior.silent_beep_when_turn_on", False)
+    return await init_stored_device_data(hass, device_id, _DEFAULT_STORED_DATA)
 
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.native_temp_step", 1.0)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.min_temp", 16)
-    stored_data, need_save = safe_set_value(stored_data, "user_config.settings.max_temp", 31)
 
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Cool.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Heat.value", 36)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Dehumidification.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Fan.value", 24)
-    stored_data, need_save = safe_set_value(stored_data, "target_temperature.Auto.value", 24)
-
-    default_wind_speed = "Auto"
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Cool.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Heat.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Dehumidification.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Fan.value", default_wind_speed)
-    stored_data, need_save = safe_set_value(stored_data, "fan_speed.Auto.value", default_wind_speed)
-
-    if need_save:
-        await set_stored_data(hass, device_id, stored_data)
-    return stored_data
-
-def handle_duct_ac_mode_change(desired_state:dict, value:ModeEnum, supported_features: list[DeviceFeatureEnum], stored_data: dict) -> dict:
-    match value:
-        case ModeEnum.AUTO:
-            if (DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features):
-                desired_state["eightAddHot"] = 0
-            if (DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features):
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0                                   
-        case ModeEnum.COOL:
-            if (DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features):
-                desired_state["eightAddHot"] = 0
-            if (DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features):
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0
-        case ModeEnum.DEHUMIDIFICATION:
-            if (DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features):
-                desired_state["eightAddHot"] = 0
-            if (DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features):
-                desired_state["windSpeed7Gear"] = 2
-                desired_state["windSpeedAutoSwitch"] = 0
-        case ModeEnum.FAN:            
-            if (DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features):
-                desired_state["eightAddHot"] = 0
-            if (DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features):
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0
-        case ModeEnum.HEAT:
-            if (DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features):
-                desired_state["eightAddHot"] = 0
-            if (DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features):
-                desired_state["windSpeedAutoSwitch"] = 1
-                desired_state["windSpeed7Gear"] = 0
-    return desired_state
+def handle_duct_ac_mode_change(
+    desired_state: dict,
+    value: ModeEnum,
+    supported_features: list[DeviceFeatureEnum],
+    stored_data: dict,
+) -> dict:
+    return apply_common_ac_mode_change(
+        desired_state,
+        value,
+        supported_features,
+        check_eight_add_hot=True,
+    )

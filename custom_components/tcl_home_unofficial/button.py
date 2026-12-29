@@ -123,11 +123,12 @@ class ButtonHandler(TclEntityBase, ButtonEntity):
             device=self.device,
         )
 
-    @property
-    def name(self) -> str:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
+    def refresh_device(self) -> None:
+        super().refresh_device()
         self.iot_handler.refreshDevice(self.device)
 
+    @property
+    def name(self) -> str:
         return self.name_fn(self.device)
 
     @property
@@ -136,14 +137,10 @@ class ButtonHandler(TclEntityBase, ButtonEntity):
 
     @property
     def icon(self):
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
-
         return self.icon_fn(self.device)
 
     async def async_press(self) -> None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        self.iot_handler.refreshDevice(self.device)
+        self.refresh_device()
 
         if self.value_fn(self.device) == 1:
             await self.iot_handler.call_button(0)

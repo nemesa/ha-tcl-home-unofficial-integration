@@ -2,14 +2,14 @@
 import logging
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity,SensorStateClass
-from homeassistant.const import UnitOfEnergy, UnitOfTemperature, UnitOfTime, PERCENTAGE
+from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfTemperature, UnitOfTime, PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .config_entry import New_NameConfigEntry
 from .coordinator import IotDeviceCoordinator
 from .device import Device
 from .device_features import DeviceFeatureEnum
-from .tcl_entity_base import TclEntityBase
+from .tcl_entity_base import TclEntityBase, TclNonPollingEntityBase
 _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -38,6 +38,7 @@ async def async_setup_entry(
                     type="InternalUnitCoilTemperature",
                     name="Internal Unit Coil Temperature",
                     value_fn=lambda device: device.data.internal_unit_coil_temperature,
+                    entity_category=EntityCategory.DIAGNOSTIC,
                 )
             )
         if DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_COIL_TEMPERATURE in device.supported_features:
@@ -48,6 +49,7 @@ async def async_setup_entry(
                     type="ExternalUnitCoilTemperature",
                     name="External Unit Coil Temperature",
                     value_fn=lambda device: device.data.external_unit_coil_temperature,
+                    entity_category=EntityCategory.DIAGNOSTIC,
                 )
             )
         if DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_TEMPERATURE in device.supported_features:
@@ -58,6 +60,7 @@ async def async_setup_entry(
                     type="ExternalUnitTemperature",
                     name="External Unit Temperature",
                     value_fn=lambda device: device.data.external_unit_temperature,
+                    entity_category=EntityCategory.DIAGNOSTIC,
                 )
             )
         if DeviceFeatureEnum.SENSOR_EXTERNAL_UNIT_EXHAUST_TEMPERATURE in device.supported_features:
@@ -68,6 +71,7 @@ async def async_setup_entry(
                     type="ExternalUnitExhaustTemperature",
                     name="External Unit Exhaust Temperature",
                     value_fn=lambda device: device.data.external_unit_exhaust_temperature,
+                    entity_category=EntityCategory.DIAGNOSTIC,
                 )
             )
         if DeviceFeatureEnum.SENSOR_DEHUMIDIFIER_ENV_HUMIDITY in device.supported_features:
@@ -235,6 +239,74 @@ async def async_setup_entry(
                 )
             )
 
+        if DeviceFeatureEnum.DIAGNOSIC_ERROR_CODES in device.supported_features:
+            sensors.append(
+                DiagnosticSensor(
+                    coordinator=coordinator,
+                    device=device,
+                    type="diag.error_codes_array",
+                    name="Error Codes",
+                    value_fn=_format_error_codes,
+                    enabled=True,
+                )
+            )
+        sensors.append(
+            DiagnosticSensorNonPolling(
+                device=device,
+                type="diag.device_type_str",
+                name="device_type_str",
+                value_fn=lambda device: device.device_type_str,
+                enabled=False,
+            )
+        )
+        sensors.append(
+            DiagnosticSensorNonPolling(
+                device=device,
+                type="diag.has_aws_thing",
+                name="has_aws_thing",
+                value_fn=lambda device: device.has_aws_thing,
+                enabled=False,
+            )
+        )
+        sensors.append(
+            DiagnosticSensorNonPolling(
+                device=device,
+                type="diag.capabilities_str",
+                name="capabilities_str",
+                value_fn=lambda device: device.capabilities_str,
+                enabled=False,
+            )
+        )
+
+    for device in config_entry.non_implemented_devices:
+        sensors.append(
+            DiagnosticSensorNonPolling(
+                device=device,
+                type="diag.device_type_str",
+                name="device_type_str",
+                value_fn=lambda device: device.device_type_str,
+                enabled=True,
+            )
+        )
+        sensors.append(
+            DiagnosticSensorNonPolling(
+                device=device,
+                type="diag.has_aws_thing",
+                name="has_aws_thing",
+                value_fn=lambda device: device.has_aws_thing,
+                enabled=True,
+            )
+        )
+        sensors.append(
+            DiagnosticSensorNonPolling(
+                device=device,
+                type="diag.capabilities_str",
+                name="capabilities_str",
+                value_fn=lambda device: device.capabilities_str,
+                enabled=True,
+            )
+        )
+
     async_add_entities(sensors)
 class TemperatureSensor(TclEntityBase, SensorEntity):
     def __init__(
@@ -244,15 +316,17 @@ class TemperatureSensor(TclEntityBase, SensorEntity):
         type: str,
         name: str,
         value_fn,
+        entity_category: EntityCategory | None = None,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.value_fn = value_fn
+        if entity_category is not None:
+            self._attr_entity_category = entity_category
     @property
     def device_class(self) -> str:
         return SensorDeviceClass.TEMPERATURE
     @property
     def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         return float(self.value_fn(self.device))
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -276,7 +350,6 @@ class HumiditySensor(TclEntityBase, SensorEntity):
         return SensorDeviceClass.HUMIDITY
     @property
     def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         return float(self.value_fn(self.device))
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -307,7 +380,6 @@ class VolatileOrganicCompoundsSensor(TclEntityBase, SensorEntity):
         return SensorDeviceClass.VOLATILE_ORGANIC_COMPOUNDS
     @property
     def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         return float(self.value_fn(self.device))
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -348,7 +420,6 @@ class IntNumberSensor(TclEntityBase, SensorEntity):
         return self.device_classification
     @property
     def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         return int(self.value_fn(self.device))
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -375,7 +446,6 @@ class EnergyConsumptionSensor(TclEntityBase, SensorEntity):
         return SensorDeviceClass.ENERGY
     @property
     def native_value(self) -> int | float:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         return float(self.value_fn(self.device))
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -383,3 +453,55 @@ class EnergyConsumptionSensor(TclEntityBase, SensorEntity):
     @property
     def state_class(self) -> str | None:
         return SensorStateClass.TOTAL_INCREASING
+
+
+class DiagnosticSensor(TclEntityBase, SensorEntity):
+    def __init__(
+        self,
+        coordinator: IotDeviceCoordinator,
+        device: Device,
+        type: str,
+        name: str,
+        value_fn,
+        enabled: bool = True,
+    ) -> None:
+        TclEntityBase.__init__(self, coordinator, type, name, device)
+        self.value_fn = value_fn
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._attr_entity_registry_enabled_default = enabled
+
+    @property
+    def native_value(self):
+        if self.device is None or self.device.data is None:
+            return None
+        return self.value_fn(self.device)
+
+
+def _format_error_codes(device: Device) -> str | None:
+    if device is None or device.data is None:
+        return None
+    error_codes = device.data.error_code
+    if not error_codes:
+        return "None"
+    return ", ".join(str(x) for x in error_codes)
+
+
+class DiagnosticSensorNonPolling(TclNonPollingEntityBase, SensorEntity):
+    def __init__(
+        self,
+        device: Device,
+        type: str,
+        name: str,
+        value_fn,
+        enabled: bool = True,
+    ) -> None:
+        TclNonPollingEntityBase.__init__(self, type, name, device)
+        self.value_fn = value_fn
+        self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._attr_entity_registry_enabled_default = enabled
+
+    @property
+    def native_value(self):
+        if self.device is None:
+            return None
+        return self.value_fn(self.device)

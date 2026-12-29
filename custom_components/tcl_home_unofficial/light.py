@@ -89,7 +89,6 @@ class LightWithBrightesOnlyHandler(
 
     @property
     def brightness(self) -> int | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         brightness = 0
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
             brightness = self.device.data.ambient_light_brightness
@@ -99,7 +98,6 @@ class LightWithBrightesOnlyHandler(
 
     @property
     def is_on(self) -> int | None:
-        self.device = self.coordinator.get_device_by_id(self.device.device_id)
         is_on = 0
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
             is_on = self.device.data.ambient_light_power_switch

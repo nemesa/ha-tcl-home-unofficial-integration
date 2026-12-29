@@ -4,6 +4,8 @@ from homeassistant.core import HomeAssistant
 import logging
 from homeassistant.helpers import storage
 from .const import DOMAIN, get_device_data_storege_key, get_internal_settings_storege_key
+from .device_enums import ModeEnum
+from .device_features import DeviceFeatureEnum
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -159,14 +161,92 @@ def safe_get_value(data: dict[str, any] | None, path: str, defaul_value: any) ->
     return return_value
 
 def setup_common_init_values(stored_data):
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.power_consumption.init_done", False)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.power_consumption.enabled", True)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.power_consumption.polling_interval_in_minutes", 60)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.power_consumption.last_response.timestamp", 1759400000)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.power_consumption.last_response.data", {})
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.work_time.init_done", False)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.work_time.enabled", True)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.work_time.polling_interval_in_minute", 60)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.work_time.last_response.timestamp", 1759400000)
-    stored_data, need_save = safe_set_value(stored_data, "non_user_config.work_time.last_response.data", {})
+    need_save = False
+    for path, value in (
+        ("non_user_config.power_consumption.init_done", False),
+        ("non_user_config.power_consumption.enabled", True),
+        ("non_user_config.power_consumption.polling_interval_in_minutes", 60),
+        ("non_user_config.power_consumption.last_response.timestamp", 1759400000),
+        ("non_user_config.power_consumption.last_response.data", {}),
+        ("non_user_config.work_time.init_done", False),
+        ("non_user_config.work_time.enabled", True),
+        ("non_user_config.work_time.polling_interval_in_minute", 60),
+        ("non_user_config.work_time.last_response.timestamp", 1759400000),
+        ("non_user_config.work_time.last_response.data", {}),
+    ):
+        stored_data, changed = safe_set_value(stored_data, path, value)
+        need_save = need_save or changed
     return stored_data, need_save
+
+
+async def init_stored_device_data(
+    hass: HomeAssistant,
+    device_id: str,
+    defaults: tuple[tuple[str, any], ...] | list[tuple[str, any]] | None = None,
+) -> dict[str, any]:
+    """Load device storage, apply common and device-specific defaults, and save if modified."""
+    need_save = False
+    stored_data = await get_stored_data(hass, device_id)
+    if stored_data is None:
+        stored_data = {}
+        need_save = True
+
+    stored_data, common_save = setup_common_init_values(stored_data)
+    need_save = need_save or common_save
+
+    if defaults:
+        for path, value in defaults:
+            stored_data, changed = safe_set_value(stored_data, path, value)
+            need_save = need_save or changed
+
+    if need_save:
+        await set_stored_data(hass, device_id, stored_data)
+    return stored_data
+
+
+def apply_common_ac_mode_change(
+    desired_state: dict,
+    value: ModeEnum,
+    supported_features: list[DeviceFeatureEnum],
+    *,
+    force_7_gear_auto: bool = False,
+    check_eight_add_hot: bool = False,
+    check_wind_speed: bool = False,
+    check_turbo_eco: bool = False,
+) -> dict:
+    """Apply shared AC mode-change state defaults across AC device types."""
+    if value not in (
+        ModeEnum.AUTO,
+        ModeEnum.COOL,
+        ModeEnum.DEHUMIDIFICATION,
+        ModeEnum.FAN,
+        ModeEnum.HEAT,
+    ):
+        return desired_state
+
+    if check_turbo_eco and DeviceFeatureEnum.INTERNAL_HAS_TURBO_PROPERTY in supported_features:
+        desired_state["turbo"] = 0
+        desired_state["ECO"] = 0
+        if value == ModeEnum.COOL:
+            desired_state["targetTemperature"] = 24
+        elif value == ModeEnum.HEAT:
+            desired_state["targetTemperature"] = 26
+
+    if check_eight_add_hot and DeviceFeatureEnum.SWITCH_8_C_HEATING in supported_features:
+        desired_state["eightAddHot"] = 0
+
+    if force_7_gear_auto:
+        desired_state["windSpeedAutoSwitch"] = 1
+        desired_state["windSpeed7Gear"] = 0
+    elif DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR in supported_features:
+        if value == ModeEnum.DEHUMIDIFICATION:
+            desired_state["windSpeed7Gear"] = 2
+            desired_state["windSpeedAutoSwitch"] = 0
+        else:
+            desired_state["windSpeedAutoSwitch"] = 1
+            desired_state["windSpeed7Gear"] = 0
+
+    if check_wind_speed and DeviceFeatureEnum.SELECT_WIND_SPEED in supported_features:
+        desired_state["windSpeed"] = 2 if value == ModeEnum.DEHUMIDIFICATION else 0
+
+    return desired_state
