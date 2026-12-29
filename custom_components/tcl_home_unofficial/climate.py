@@ -5,8 +5,13 @@ from typing import Any
 
 # import asyncio>
 from homeassistant.components.climate import (
+    PRESET_BOOST,
+    PRESET_ECO,
+    PRESET_NONE,
+    PRESET_SLEEP,
     ClimateEntity,
     ClimateEntityFeature,
+    HVACAction,
     HVACMode,
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
@@ -20,12 +25,14 @@ from .device_enums import (
     LeftAndRightAirSupplyVectorEnum,
     ModeEnum,
     PortableWind4ValueSeedEnum,
+    TemperatureTypeEnum,
     UpAndDownAirSupplyVectorEnum,
     WindowAcWindSeedEnum,
     WindSeed7GearEnum,
     WindSeedEnum,
     getLeftAndRightAirSupplyVector,
     getPortableWind4ValueSeed,
+    getTemperatureType,
     getUpAndDownAirSupplyVector,
     getWindowAcWindSeed,
     getWindSeed7Gear,
@@ -294,10 +301,31 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
             self._swing_horizontal_modes = options_horizontal_air_direction
 
         self._target_humidity = None
-        self._unit_of_measurement = UnitOfTemperature.CELSIUS
         self._preset = None
-        self._preset_modes = None
         self._current_humidity = None
+
+        has_eco = (
+            DeviceFeatureEnum.SWITCH_ECO in device.supported_features
+            or DeviceFeatureEnum.SWITCH_AI_ECO in device.supported_features
+        )
+        has_sleep = (
+            DeviceFeatureEnum.SELECT_SLEEP_MODE in device.supported_features
+            or DeviceFeatureEnum.SWITCH_SLEEP in device.supported_features
+        )
+        has_boost = (
+            DeviceFeatureEnum.INTERNAL_HAS_TURBO_PROPERTY in device.supported_features
+        )
+        if has_eco or has_sleep or has_boost:
+            self._attr_supported_features |= ClimateEntityFeature.PRESET_MODE
+            self._preset_modes: list[str] | None = [PRESET_NONE]
+            if has_eco:
+                self._preset_modes.append(PRESET_ECO)
+            if has_sleep:
+                self._preset_modes.append(PRESET_SLEEP)
+            if has_boost:
+                self._preset_modes.append(PRESET_BOOST)
+        else:
+            self._preset_modes = None
 
         self._current_fan_mode = self.current_fan_speed_fn(device)
         self._fan_modes = options_fan_speed
@@ -306,14 +334,12 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         self._hvac_modes = options_mode + [HVACMode.OFF]
 
         self._hvac_action = None
-        self._attr_temperature_unit = UnitOfTemperature.CELSIUS
 
         self._target_temperature = self.current_target_temp_fn(device)
-        self._attr_min_temp = safe_get_value(self.device.storage,"user_config.settings.min_temp",18)
-        self._attr_max_temp = safe_get_value(self.device.storage,"user_config.settings.max_temp",36)
-        self._attr_target_temperature_step = safe_get_value(self.device.storage,"user_config.settings.native_temp_step",1)                
 
     def refresh_device(self) -> None:
+        if self.device is None:
+            return
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
         self.iot_handler_mode.refreshDevice(self.device)
         self.iot_handler_temp.refreshDevice(self.device)
@@ -325,14 +351,58 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
             self.iot_handler_horizontal_air_direction.refreshDevice(self.device)
 
     @property
+    def temperature_unit(self) -> str:
+        self.refresh_device()
+        if (
+            self.device is not None
+            and self.device.data is not None
+            and DeviceFeatureEnum.SELECT_TEMPERATURE_TYPE
+            in self.device.supported_features
+            and getTemperatureType(getattr(self.device.data, "temperature_type", 0))
+            == TemperatureTypeEnum.FAHRENHEIT
+        ):
+            return UnitOfTemperature.FAHRENHEIT
+        return UnitOfTemperature.CELSIUS
+
+    def _to_display_temp(self, temp_c: float, decimals: int = 0) -> float:
+        if self.temperature_unit == UnitOfTemperature.FAHRENHEIT:
+            temp_f = float(temp_c) * 9 / 5 + 32
+            return round(temp_f, decimals) if decimals > 0 else float(round(temp_f))
+        return float(temp_c)
+
+    @property
+    def min_temp(self) -> float:
+        storage = self.device.storage if self.device is not None else None
+        return self._to_display_temp(
+            safe_get_value(storage, "user_config.settings.min_temp", 18)
+        )
+
+    @property
+    def max_temp(self) -> float:
+        storage = self.device.storage if self.device is not None else None
+        return self._to_display_temp(
+            safe_get_value(storage, "user_config.settings.max_temp", 36)
+        )
+
+    @property
+    def target_temperature_step(self) -> float | None:
+        if self.temperature_unit == UnitOfTemperature.FAHRENHEIT:
+            return 1.0
+        storage = self.device.storage if self.device is not None else None
+        return safe_get_value(storage, "user_config.settings.native_temp_step", 1)
+
+    @property
     def current_temperature(self) -> float:
         self.refresh_device()
-        return float(self.current_temp_fn(self.device))
+        return self._to_display_temp(self.current_temp_fn(self.device), decimals=1)
 
     @property
     def target_temperature(self) -> float | None:
         self.refresh_device()
-        return float(self.current_target_temp_fn(self.device))
+        temp = self.current_target_temp_fn(self.device)
+        if temp is None:
+            return None
+        return self._to_display_temp(temp)
 
     @property
     def hvac_mode(self) -> HVACMode:
@@ -342,6 +412,73 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
     @property
     def hvac_modes(self) -> list[HVACMode]:
         return self._hvac_modes
+
+    @property
+    def hvac_action(self) -> HVACAction | None:
+        self.refresh_device()
+        if self.device is None or self.device.data is None:
+            return None
+        if self.device.data.power_switch == 0:
+            return HVACAction.OFF
+
+        mode = self.device.mode_value_to_enum_mapp.get(self.device.data.work_mode)
+        match mode:
+            case ModeEnum.COOL:
+                return HVACAction.COOLING
+            case ModeEnum.HEAT:
+                return HVACAction.HEATING
+            case ModeEnum.DEHUMIDIFICATION:
+                return HVACAction.DRYING
+            case ModeEnum.FAN:
+                return HVACAction.FAN
+            case ModeEnum.AUTO:
+                current_temp = self.device.data.current_temperature
+                target_temp = self.device.data.target_temperature
+                if (
+                    current_temp is not None
+                    and target_temp is not None
+                    and current_temp != -1
+                    and target_temp != -1
+                ):
+                    if current_temp > target_temp:
+                        return HVACAction.COOLING
+                    if current_temp < target_temp:
+                        return HVACAction.HEATING
+                return HVACAction.IDLE
+            case _:
+                return HVACAction.IDLE
+
+    @property
+    def preset_modes(self) -> list[str] | None:
+        return self._preset_modes
+
+    @property
+    def preset_mode(self) -> str | None:
+        if self._preset_modes is None:
+            return None
+        self.refresh_device()
+        if self.device is None or self.device.data is None:
+            return None
+
+        if PRESET_ECO in self._preset_modes:
+            if (
+                DeviceFeatureEnum.SWITCH_ECO in self.device.supported_features
+                and getattr(self.device.data, "eco", 0) == 1
+            ) or (
+                DeviceFeatureEnum.SWITCH_AI_ECO in self.device.supported_features
+                and getattr(self.device.data, "ai_eco", 0) == 1
+            ):
+                return PRESET_ECO
+
+        if PRESET_SLEEP in self._preset_modes:
+            if getattr(self.device.data, "sleep", 0) > 0:
+                return PRESET_SLEEP
+
+        if PRESET_BOOST in self._preset_modes:
+            if getattr(self.device.data, "turbo", 0) == 1:
+                return PRESET_BOOST
+
+        return PRESET_NONE
 
     @property
     def fan_mode(self) -> str | None:
@@ -374,6 +511,17 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         self.refresh_device()
 
         value = kwargs.get(ATTR_TEMPERATURE)
+        if value is None:
+            return
+
+        if self.temperature_unit == UnitOfTemperature.FAHRENHEIT:
+            storage = self.device.storage if self.device is not None else None
+            native_step = safe_get_value(
+                storage, "user_config.settings.native_temp_step", 1
+            )
+            temp_c = (float(value) - 32) * 5 / 9
+            value = round(temp_c, 1) if native_step < 1 else round(temp_c)
+
         await self.iot_handler_temp.call_set_number(value)
         await self.iot_handler_temp.store_target_temp(value)
         await self.coordinator.async_refresh()
@@ -404,6 +552,61 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
                 map_hvac_mode_tcl_mode(hvac_mode)
             )
         await self.coordinator.async_refresh()
+
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        if self._preset_modes is None or preset_mode not in self._preset_modes:
+            _LOGGER.warning("Unsupported preset mode: %s", preset_mode)
+            return
+
+        self.refresh_device()
+        if self.device is None:
+            return
+
+        desired_state: dict[str, Any] = {}
+        supported = self.device.supported_features
+
+        if DeviceFeatureEnum.SWITCH_ECO in supported:
+            desired_state["ECO"] = 1 if preset_mode == PRESET_ECO else 0
+
+        if DeviceFeatureEnum.SWITCH_AI_ECO in supported:
+            desired_state["AIECOSwitch"] = 1 if preset_mode == PRESET_ECO else 0
+            if preset_mode == PRESET_ECO:
+                desired_state["eightAddHot"] = 0
+
+        if (
+            DeviceFeatureEnum.SELECT_SLEEP_MODE in supported
+            or DeviceFeatureEnum.SWITCH_SLEEP in supported
+        ):
+            desired_state["sleep"] = 1 if preset_mode == PRESET_SLEEP else 0
+
+        if DeviceFeatureEnum.INTERNAL_HAS_TURBO_PROPERTY in supported:
+            if preset_mode == PRESET_BOOST:
+                desired_state["turbo"] = 1
+                desired_state["windSpeed"] = 6
+                if DeviceFeatureEnum.INTERNAL_HAS_HIGHTEMPERATUREWIND_PROPERTY in supported:
+                    desired_state["highTemperatureWind"] = 0
+                if DeviceFeatureEnum.INTERNAL_HAS_SILENCESWITCH_PROPERTY in supported:
+                    desired_state["silenceSwitch"] = 0
+            else:
+                desired_state["turbo"] = 0
+                if (
+                    preset_mode == PRESET_ECO
+                    and DeviceFeatureEnum.SWITCH_ECO in supported
+                    and DeviceFeatureEnum.INTERNAL_HAS_HIGHTEMPERATUREWIND_PROPERTY
+                    in supported
+                    and DeviceFeatureEnum.INTERNAL_HAS_SILENCESWITCH_PROPERTY
+                    in supported
+                ):
+                    desired_state["highTemperatureWind"] = 0
+                    desired_state["silenceSwitch"] = 0
+                    desired_state["windSpeed"] = 0
+
+        if desired_state:
+            await self.coordinator.get_aws_iot().async_set_desired_state(
+                self.device.device_id, desired_state
+            )
+            await self.coordinator.async_refresh()
+            self.async_write_ha_state()
 
     async def async_turn_on(self) -> None:
         await self.iot_handler_power.call_switch(1)
