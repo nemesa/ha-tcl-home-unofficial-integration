@@ -1,5 +1,6 @@
 """."""
 
+import asyncio
 from dataclasses import dataclass
 import logging
 
@@ -38,15 +39,29 @@ class SessionManager:
         hass: HomeAssistant,
         configData: ConfigData | None = None,
         config_entry: New_NameConfigEntry | None = None,
+        in_memory: bool = False,
     ) -> None:
         if configData is not None:
             self.configData = configData
         else:
             self.configData = convertToConfigData(config_entry)
         self.hass = hass
-        self._store: storage.Store[dict] = storage.Store(
-            hass=hass, version=1, key=DOMAIN
+        entry_id = getattr(config_entry, "entry_id", None) if config_entry is not None else None
+        if entry_id:
+            store_key = f"{DOMAIN}.session.{entry_id}"
+        elif self.configData.username:
+            store_key = f"{DOMAIN}.session.{self.configData.username}"
+        else:
+            store_key = DOMAIN
+        self._store: storage.Store[dict] | None = (
+            None
+            if in_memory
+            else storage.Store(hass=hass, version=1, key=store_key)
         )
+        self._auth_lock = asyncio.Lock()
+        self._refresh_lock = asyncio.Lock()
+        self._aws_credentials_lock = asyncio.Lock()
+        self._cloud_urls_lock = asyncio.Lock()
         self.storageData = StorageData(
             authData=None,
             refreshTokensData=None,
@@ -70,6 +85,10 @@ class SessionManager:
         cloud_urls = await self.async_aws_cloud_urls()
         return cloud_urls.data.cloud_region
 
+    async def _async_save_storage(self) -> None:
+        if self._store is not None:
+            await self._store.async_save(data=self.storageData)
+
     async def async_load(self) -> StorageData:
         """Load the stored data."""
         storageData = StorageData(
@@ -78,7 +97,7 @@ class SessionManager:
             awsCredentialsData=None,
             cloudUrlsData=None,
         )
-        data = await self._store.async_load()
+        data = await self._store.async_load() if self._store is not None else None
         if data is None:
             if self.is_verbose_session_logging():
                 _LOGGER.info(
@@ -127,10 +146,10 @@ class SessionManager:
         self.storageData.authData = None
         self.storageData.awsCredentialsData = None
         self.storageData.cloudUrlsData = None
-        await self._store.async_save(data=self.storageData)
+        await self._async_save_storage()
         await self.async_load()
 
-    async def async_force_get_auth_data(
+    async def _async_force_get_auth_data_unlocked(
         self, allowInvalid: bool = False
     ) -> DoAccountAuthResponse:
         if self.is_verbose_session_logging():
@@ -144,39 +163,50 @@ class SessionManager:
         )
 
         self.storageData.authData = authData
-        await self._store.async_save(data=self.storageData)
+        await self._async_save_storage()
         if authData is None and not allowInvalid:
             raise ValueError(
                 "SessionManager.async_force_get_auth_data: authData is None"
             )
         return authData
 
+    async def async_force_get_auth_data(
+        self, allowInvalid: bool = False
+    ) -> DoAccountAuthResponse:
+        async with self._auth_lock:
+            return await self._async_force_get_auth_data_unlocked(allowInvalid)
+
     async def async_get_auth_data(
         self, allowInvalid: bool = False
     ) -> DoAccountAuthResponse:
-        if self.storageData.authData is not None:
-            if self.is_verbose_session_logging():
-                _LOGGER.debug("SessionManager.async_get_auth_data.resolve from storage")
-            if check_if_jwt_expired(
-                "authData.token", self.storageData.authData.token, "exp"
-            ):
-                if self.is_verbose_session_logging():
-                    _LOGGER.debug("SessionManager.async_get_auth_data token expired")
-                return await self.async_force_get_auth_data(allowInvalid)
-
-            if check_if_jwt_expired(
-                "authData.refresh_token", self.storageData.authData.refresh_token, "exp"
-            ):
+        async with self._auth_lock:
+            if self.storageData.authData is not None:
                 if self.is_verbose_session_logging():
                     _LOGGER.debug(
-                        "SessionManager.async_get_auth_data refresh_token expired"
+                        "SessionManager.async_get_auth_data.resolve from storage"
                     )
-                return await self.async_force_get_auth_data(allowInvalid)
-            return self.storageData.authData
+                if check_if_jwt_expired(
+                    "authData.token", self.storageData.authData.token, "exp"
+                ):
+                    if self.is_verbose_session_logging():
+                        _LOGGER.debug("SessionManager.async_get_auth_data token expired")
+                    return await self._async_force_get_auth_data_unlocked(allowInvalid)
 
-        return await self.async_force_get_auth_data(allowInvalid)
+                if check_if_jwt_expired(
+                    "authData.refresh_token",
+                    self.storageData.authData.refresh_token,
+                    "exp",
+                ):
+                    if self.is_verbose_session_logging():
+                        _LOGGER.debug(
+                            "SessionManager.async_get_auth_data refresh_token expired"
+                        )
+                    return await self._async_force_get_auth_data_unlocked(allowInvalid)
+                return self.storageData.authData
 
-    async def async_force_refresh_tokens(self) -> RefreshTokensResponse:
+            return await self._async_force_get_auth_data_unlocked(allowInvalid)
+
+    async def _async_force_refresh_tokens_unlocked(self) -> RefreshTokensResponse:
         if self.is_verbose_session_logging():
             _LOGGER.info("SessionManager.async_force_refresh_tokens")
         authData = await self.async_get_auth_data()
@@ -192,47 +222,52 @@ class SessionManager:
         )
 
         self.storageData.refreshTokensData = refreshTokensData
-        await self._store.async_save(data=self.storageData)
+        await self._async_save_storage()
         if refreshTokensData is None:
             raise ValueError(
                 "SessionManager.async_force_refresh_tokens: refreshTokensData is None"
             )
         return refreshTokensData
 
+    async def async_force_refresh_tokens(self) -> RefreshTokensResponse:
+        async with self._refresh_lock:
+            return await self._async_force_refresh_tokens_unlocked()
+
     async def async_refresh_tokens(self) -> RefreshTokensResponse:
-        if self.storageData.refreshTokensData is not None:
-            if self.is_verbose_session_logging():
-                _LOGGER.debug(
-                    "SessionManager.async_refresh_tokens.resolve from storage"
-                )
-
-            if check_if_jwt_expired(
-                "saas_token",
-                self.storageData.refreshTokensData.data.saas_token,
-                "expiredDate",
-            ):
+        async with self._refresh_lock:
+            if self.storageData.refreshTokensData is not None:
                 if self.is_verbose_session_logging():
                     _LOGGER.debug(
-                        "SessionManager.async_refresh_tokens saas_token expired"
+                        "SessionManager.async_refresh_tokens.resolve from storage"
                     )
-                return await self.async_force_refresh_tokens()
 
-            if check_if_jwt_expired(
-                "cognito_token",
-                self.storageData.refreshTokensData.data.cognito_token,
-                "exp",
-            ):
-                if self.is_verbose_session_logging():
-                    _LOGGER.debug(
-                        "SessionManager.async_refresh_tokens cognito_token expired"
-                    )
-                return await self.async_force_refresh_tokens()
+                if check_if_jwt_expired(
+                    "saas_token",
+                    self.storageData.refreshTokensData.data.saas_token,
+                    "expiredDate",
+                ):
+                    if self.is_verbose_session_logging():
+                        _LOGGER.debug(
+                            "SessionManager.async_refresh_tokens saas_token expired"
+                        )
+                    return await self._async_force_refresh_tokens_unlocked()
 
-            return self.storageData.refreshTokensData
+                if check_if_jwt_expired(
+                    "cognito_token",
+                    self.storageData.refreshTokensData.data.cognito_token,
+                    "exp",
+                ):
+                    if self.is_verbose_session_logging():
+                        _LOGGER.debug(
+                            "SessionManager.async_refresh_tokens cognito_token expired"
+                        )
+                    return await self._async_force_refresh_tokens_unlocked()
 
-        return await self.async_force_refresh_tokens()
+                return self.storageData.refreshTokensData
 
-    async def async_force_aws_credentials(self) -> GetAwsCredentialsResponse:
+            return await self._async_force_refresh_tokens_unlocked()
+
+    async def _async_force_aws_credentials_unlocked(self) -> GetAwsCredentialsResponse:
         if self.is_verbose_session_logging():
             _LOGGER.info("SessionManager.async_force_aws_credentials")
         refreshTokensData = await self.async_refresh_tokens()
@@ -246,34 +281,39 @@ class SessionManager:
         )
 
         self.storageData.awsCredentialsData = awsCredentials
-        await self._store.async_save(data=self.storageData)
+        await self._async_save_storage()
         if awsCredentials is None:
             raise ValueError(
                 "SessionManager.async_force_aws_credentials: awsCredentials is None"
             )
         return awsCredentials
 
+    async def async_force_aws_credentials(self) -> GetAwsCredentialsResponse:
+        async with self._aws_credentials_lock:
+            return await self._async_force_aws_credentials_unlocked()
+
     async def async_aws_credentials(self) -> GetAwsCredentialsResponse:
-        if self.storageData.awsCredentialsData is not None:
-            if self.is_verbose_session_logging():
-                _LOGGER.debug(
-                    "SessionManager.async_aws_credentials.resolve from storage"
-                )
-
-            if check_if_expired(
-                self.storageData.awsCredentialsData.Credentials.expiration
-            ):
+        async with self._aws_credentials_lock:
+            if self.storageData.awsCredentialsData is not None:
                 if self.is_verbose_session_logging():
-                    _LOGGER.info(
-                        "SessionManager.async_aws_credentials Credentials expired"
+                    _LOGGER.debug(
+                        "SessionManager.async_aws_credentials.resolve from storage"
                     )
-                return await self.async_force_aws_credentials()
 
-            return self.storageData.awsCredentialsData
+                if check_if_expired(
+                    self.storageData.awsCredentialsData.Credentials.expiration
+                ):
+                    if self.is_verbose_session_logging():
+                        _LOGGER.info(
+                            "SessionManager.async_aws_credentials Credentials expired"
+                        )
+                    return await self._async_force_aws_credentials_unlocked()
 
-        return await self.async_force_aws_credentials()
+                return self.storageData.awsCredentialsData
 
-    async def async_force_cloud_urls(self) -> CloudUrlsResponse:
+            return await self._async_force_aws_credentials_unlocked()
+
+    async def _async_force_cloud_urls_unlocked(self) -> CloudUrlsResponse:
         if self.is_verbose_session_logging():
             _LOGGER.info("SessionManager.async_force_cloud_urls")
         authData = await self.async_get_auth_data()
@@ -287,19 +327,24 @@ class SessionManager:
         )
 
         self.storageData.cloudUrlsData = cloudUrls
-        await self._store.async_save(data=self.storageData)
+        await self._async_save_storage()
         if cloudUrls is None:
             raise ValueError(
                 "SessionManager.async_force_cloud_urls: awsCredentials is None"
             )
         return cloudUrls
 
-    async def async_aws_cloud_urls(self) -> CloudUrlsResponse:
-        if self.storageData.cloudUrlsData is not None:
-            if self.is_verbose_session_logging():
-                _LOGGER.debug(
-                    "SessionManager.async_aws_cloud_urls.resolve from storage"
-                )
-            return self.storageData.cloudUrlsData
+    async def async_force_cloud_urls(self) -> CloudUrlsResponse:
+        async with self._cloud_urls_lock:
+            return await self._async_force_cloud_urls_unlocked()
 
-        return await self.async_force_cloud_urls()
+    async def async_aws_cloud_urls(self) -> CloudUrlsResponse:
+        async with self._cloud_urls_lock:
+            if self.storageData.cloudUrlsData is not None:
+                if self.is_verbose_session_logging():
+                    _LOGGER.debug(
+                        "SessionManager.async_aws_cloud_urls.resolve from storage"
+                    )
+                return self.storageData.cloudUrlsData
+
+            return await self._async_force_cloud_urls_unlocked()

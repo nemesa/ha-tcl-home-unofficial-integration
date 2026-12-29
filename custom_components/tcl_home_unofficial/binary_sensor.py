@@ -28,7 +28,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
 
     sensors = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         sensors.append(
             DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
                 hass=hass,

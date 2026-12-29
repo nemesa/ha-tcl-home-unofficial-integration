@@ -306,7 +306,7 @@ async def async_setup_entry(
     """Set up the Binary Sensors."""
     coordinator = config_entry.runtime_data.coordinator
     switches = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         if DeviceFeatureEnum.SWITCH_POWER in device.supported_features:
             switches.append(
                 SwitchHandler(

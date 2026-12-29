@@ -60,7 +60,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
 
     buttons = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         buttons.append(
             NotImplementedDevice_Clear_ManualStateDump_Button(
                 hass, coordinator, device, False
@@ -89,7 +89,7 @@ async def async_setup_entry(
                 )
             )
 
-    for device in config_entry.non_implemented_devices:
+    for device in config_entry.runtime_data.non_implemented_devices:
         buttons.append(
             NotImplementedDevice_Clear_ManualStateDump_Button(
                 hass, coordinator, device, True

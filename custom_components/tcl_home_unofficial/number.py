@@ -154,7 +154,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
 
     customEntities = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         if DeviceFeatureEnum.NUMBER_TARGET_TEMPERATURE in device.supported_features:
             customEntities.append(
                 TemperatureHandler(

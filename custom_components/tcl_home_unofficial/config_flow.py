@@ -57,10 +57,8 @@ async def isUserCanLogIn(hass: HomeAssistant, data: dict[str, Any]) -> dict:
             verbose_session_logging=False,
             verbose_setup_logging=False,
         ),
+        in_memory=True,
     )
-
-    await sessionManager.clear_storage()
-    await sessionManager.async_load()
 
     authResult = await sessionManager.async_get_auth_data(allowInvalid=True)
     if authResult is not None and authResult.token:
@@ -81,7 +79,7 @@ class TclHomeUnofficialConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for TclHomeUnofficialConfigFlow."""
 
     VERSION = 1
-    _input_data: dict[str, Any] = {}
+    _input_data: dict[str, Any] | None = None
     _title: str
 
     _has_invalid_auth: bool = False
@@ -116,7 +114,7 @@ class TclHomeUnofficialConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
         if user_input is not None:
-            self._input_data = user_input
+            self._input_data = dict(user_input)
 
             # Call the next step
             self._has_invalid_auth = False
@@ -135,6 +133,8 @@ class TclHomeUnofficialConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            if self._input_data is None:
+                self._input_data = {}
             self._input_data.update(user_input)
 
             canUserLoginResult = await isUserCanLogIn(self.hass, self._input_data)
@@ -177,6 +177,8 @@ class TclHomeUnofficialConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            if self._input_data is None:
+                self._input_data = {}
             self._input_data.update(user_input)
             info = {
                 "title": f"TCL Home integration - {self._input_data[CONF_USERNAME]}"
@@ -205,6 +207,7 @@ class TclHomeUnofficialConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         _LOGGER.info("Reconfiguring TCL Home Unofficial integration %s", user_input)
+        return self.async_abort(reason="not_implemented")
 
 
 class TclHomeUnofficialOptionsFlowHandler(OptionsFlow):

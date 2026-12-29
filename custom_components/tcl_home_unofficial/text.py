@@ -27,7 +27,7 @@ async def async_setup_entry(
 
     coordinator = config_entry.runtime_data.coordinator
     textInputs = []
-    for device in config_entry.non_implemented_devices:
+    for device in config_entry.runtime_data.non_implemented_devices:
         textInputs.append(
             NotImplementedDeviceTextEntity(
                 hass=hass,
@@ -66,7 +66,7 @@ async def async_setup_entry(
             enabled=True
         ))
 
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         if DeviceFeatureEnum.DIAGNOSIC_ERROR_CODES in device.supported_features:
             textInputs.append(
             TextOutEntity(

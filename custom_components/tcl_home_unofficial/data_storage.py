@@ -23,8 +23,11 @@ async def delete_internal_settings_file(hass: HomeAssistant) -> None:
     data_storage: storage.Store[dict] = storage.Store(hass=hass, version=1, key=key)    
     await data_storage.async_remove()
 
-async def delete_session_storage_file(hass: HomeAssistant) -> None:    
-    data_storage: storage.Store[dict] = storage.Store(hass=hass, version=1, key=DOMAIN)    
+async def delete_session_storage_file(
+    hass: HomeAssistant, entry_id: str | None = None
+) -> None:
+    key = f"{DOMAIN}.session.{entry_id}" if entry_id else DOMAIN
+    data_storage: storage.Store[dict] = storage.Store(hass=hass, version=1, key=key)
     await data_storage.async_remove()
 
 async def set_internal_settings(

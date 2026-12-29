@@ -45,7 +45,7 @@ class SelfDiagnostics:
                 self.init_state = stored.get("initState", None)
                 self.init_desc = stored.get("initDesc", None)
                 self.prev_state = stored.get("prevState", None)
-                self.steps = stored.get("steps", None)
+                self.steps = stored.get("steps") or []
             else:
                 self.init_state = aws_thing
                 self.init_desc = action_description
@@ -57,18 +57,26 @@ class SelfDiagnostics:
             is_first,
         )
         if not is_first:
-            metadata_desired = aws_thing["metadata"]["desired"]
-            metadata_reported = aws_thing["metadata"]["reported"]
-            prev_metadata_desired = self.prev_state["metadata"]["desired"]
-            prev_metadata_reported = self.prev_state["metadata"]["reported"]
+            metadata = aws_thing.get("metadata") or {}
+            metadata_desired = metadata.get("desired") or {}
+            metadata_reported = metadata.get("reported") or {}
+            prev_metadata = (self.prev_state or {}).get("metadata") or {}
+            prev_metadata_desired = prev_metadata.get("desired") or {}
+            prev_metadata_reported = prev_metadata.get("reported") or {}
             changed_desired_keys = []
             changed_reported_keys = []
-            for key, value in metadata_desired.items():
+            all_keys = (
+                metadata_desired.keys()
+                | metadata_reported.keys()
+                | prev_metadata_desired.keys()
+                | prev_metadata_reported.keys()
+            )
+            for key in all_keys:
                 if key not in self.ignored_properties:
-                    ts_d = value.get("timestamp", None)
-                    ts_r = metadata_reported[key].get("timestamp", None)
-                    prev_ts_d = prev_metadata_desired[key].get("timestamp", None)
-                    prev_ts_r = prev_metadata_reported[key].get("timestamp", None)
+                    ts_d = (metadata_desired.get(key) or {}).get("timestamp", None)
+                    ts_r = (metadata_reported.get(key) or {}).get("timestamp", None)
+                    prev_ts_d = (prev_metadata_desired.get(key) or {}).get("timestamp", None)
+                    prev_ts_r = (prev_metadata_reported.get(key) or {}).get("timestamp", None)
                     if ts_d != prev_ts_d:
                         changed_desired_keys.append(key)
                     if ts_r != prev_ts_r:
@@ -82,22 +90,31 @@ class SelfDiagnostics:
                 "changedReportedData": {},
             }
 
+            aws_state = aws_thing.get("state") or {}
+            aws_state_desired = aws_state.get("desired") or {}
+            aws_state_reported = aws_state.get("reported") or {}
+            prev_state = (self.prev_state or {}).get("state") or {}
+            prev_state_desired = prev_state.get("desired") or {}
+            prev_state_reported = prev_state.get("reported") or {}
+
             for key in changed_desired_keys:
-                currentData = aws_thing["state"]["desired"][key]
-                prevData = self.prev_state["state"]["desired"][key]
+                currentData = aws_state_desired.get(key)
+                prevData = prev_state_desired.get(key)
                 step_data["changedDesiredData"][key] = {
                     "from": prevData,
                     "to": currentData,
                 }
 
             for key in changed_reported_keys:
-                currentData = aws_thing["state"]["reported"][key]
-                prevData = self.prev_state["state"]["reported"][key]
+                currentData = aws_state_reported.get(key)
+                prevData = prev_state_reported.get(key)
                 step_data["changedReportedData"][key] = {
                     "from": prevData,
                     "to": currentData,
                 }
 
+            if self.steps is None:
+                self.steps = []
             self.steps.append(step_data)
 
         self.prev_state = aws_thing

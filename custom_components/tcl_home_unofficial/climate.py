@@ -105,7 +105,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
 
     climates = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         if DeviceFeatureEnum.CLIMATE in device.supported_features:
             climates.append(
                 ClimateHandler(

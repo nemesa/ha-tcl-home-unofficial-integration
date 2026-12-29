@@ -19,7 +19,7 @@ async def async_setup_entry(
     """Set up the Sensors."""
     coordinator = config_entry.runtime_data.coordinator
     sensors = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         if DeviceFeatureEnum.SENSOR_CURRENT_TEMPERATURE in device.supported_features:
             sensors.append(
                 TemperatureSensor(

@@ -935,7 +935,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
 
     switches = []
-    for device in config_entry.devices:
+    for device in config_entry.runtime_data.devices:
         _LOGGER.info(
             "Device %s supported features: %s",
             device.device_type,

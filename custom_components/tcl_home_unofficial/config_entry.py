@@ -1,7 +1,7 @@
 """."""
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
@@ -33,25 +33,27 @@ class RuntimeData:
     """Class to hold your data."""
 
     coordinator: DataUpdateCoordinator
-    devices: list[Device] | None = None
-    non_implemented_devices: list[Device] | None = None
+    devices: list[Device] = field(default_factory=list)
+    non_implemented_devices: list[Device] = field(default_factory=list)
 
 
-def buildConfigData(data: dict, fallback: dict = {}):
+def buildConfigData(data: dict, fallback: dict | None = None):
+    if fallback is None:
+        fallback = {}
     config = ConfigData(
-        username=data.get(CONF_USERNAME, fallback[CONF_USERNAME]),
-        password=data.get(CONF_PASSWORD, fallback[CONF_PASSWORD]),
-        app_login_url=data.get("app_login_url", fallback["app_login_url"]),
-        cloud_urls=data.get("cloud_urls", fallback["cloud_urls"]),
-        app_id=data.get("app_id", fallback["app_id"]),
+        username=data.get(CONF_USERNAME, fallback.get(CONF_USERNAME)),
+        password=data.get(CONF_PASSWORD, fallback.get(CONF_PASSWORD)),
+        app_login_url=data.get("app_login_url", fallback.get("app_login_url")),
+        cloud_urls=data.get("cloud_urls", fallback.get("cloud_urls")),
+        app_id=data.get("app_id", fallback.get("app_id")),
         verbose_device_logging=data.get(
-            "verbose_device_logging", fallback["verbose_device_logging"]
+            "verbose_device_logging", fallback.get("verbose_device_logging")
         ),
         verbose_session_logging=data.get(
-            "verbose_session_logging", fallback["verbose_session_logging"]
+            "verbose_session_logging", fallback.get("verbose_session_logging")
         ),
         verbose_setup_logging=data.get(
-            "verbose_setup_logging", fallback["verbose_setup_logging"]
+            "verbose_setup_logging", fallback.get("verbose_setup_logging")
         ),
     )
     return config
