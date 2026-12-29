@@ -391,14 +391,16 @@ class ConfigTempNumberHandler(TclEntityBase, NumberEntity):
         self._attr_native_max_value = max
         self._attr_native_step = step
         self._attr_mode=NumberMode.BOX
+        if config_path == "user_config.settings.native_temp_step":
+            self._attr_device_class = None
+            self._attr_native_unit_of_measurement = None
+        else:
+            self._attr_device_class = NumberDeviceClass.TEMPERATURE
+            self._attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
 
     @property
     def icon(self):
         return "mdi:cog"
-
-    @property
-    def device_class(self) -> str:
-        return NumberDeviceClass.TEMPERATURE
 
     @property
     def native_value(self) -> int | float:
