@@ -35,7 +35,7 @@ class NotImplementedDeviceBinarySensor(BinarySensorEntity):
     def __init__(self, device: Device) -> None:
         self.device = device
         self._attr_has_entity_name = True
-        self._attr_unique_id = f"{DOMAIN}-{type}-{device.device_id}"
+        self._attr_unique_id = f"{DOMAIN}-not-implemented-{device.device_id}"
 
     @property
     def unique_id(self) -> str:

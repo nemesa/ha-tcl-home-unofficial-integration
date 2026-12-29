@@ -151,20 +151,6 @@ class DesiredStateHandlerForSelect:
                         DeviceFeatureEnum.MODE_AC_AUTO in self.device.supported_features
                     ),
                 )
-            case DeviceFeatureEnum.SELECT_PORTABLE_WIND_4VALUE_SPEED:
-                return getPortableWind4ValueSeed(
-                    wind_speed=self.device.data.wind_speed,
-                    has_auto_mode=(
-                        DeviceFeatureEnum.MODE_AC_AUTO in self.device.supported_features
-                    ),
-                )
-            case DeviceFeatureEnum.SELECT_PORTABLE_WIND_4VALUE_SPEED:
-                return getPortableWind4ValueSeed(
-                    wind_speed=self.device.data.wind_speed,
-                    has_auto_mode=(
-                        DeviceFeatureEnum.MODE_AC_AUTO in self.device.supported_features
-                    ),
-                )
             case DeviceFeatureEnum.SELECT_GENERATOR_MODE:
                 return getGeneratorMode(self.device.data.generator_mode)
             case DeviceFeatureEnum.SELECT_FRESH_AIR:
@@ -260,8 +246,6 @@ class DesiredStateHandlerForSelect:
             stored_data, "user_config.behavior.memorize_humidity_by_mode", False
         )
 
-        desired_state = {"workMode": self.device.mode_enum_to_value_mapp.get(value, 0)}
-
         desired_state = get_desired_state_for_mode_change(
             device=self.device,
             stored_data=stored_data,
@@ -269,53 +253,61 @@ class DesiredStateHandlerForSelect:
         )
 
         if memorize_temp_by_mode:
-            saved_target_temperature = stored_data["target_temperature"][value]["value"]
-            desired_state["targetTemperature"] = saved_target_temperature
+            saved_target_temperature = safe_get_value(
+                stored_data, f"target_temperature.{value}.value", None
+            )
+            if saved_target_temperature is not None:
+                desired_state["targetTemperature"] = saved_target_temperature
 
         if memorize_humidity_by_mode:
-            saved_humidity = stored_data["humidity"][value]["value"]
-            desired_state["Humidity"] = saved_humidity
+            saved_humidity = safe_get_value(
+                stored_data, f"humidity.{value}.value", None
+            )
+            if saved_humidity is not None:
+                desired_state["Humidity"] = saved_humidity
 
         if memorize_fan_speed_by_mode:
-            saved_fan_speed = stored_data["fan_speed"][value]["value"]
-
-            desired_state_override = {}
-            if DeviceFeatureEnum.SELECT_WIND_SPEED in self.device.supported_features:
-                desired_state_override = self.desired_state_SELECT_WIND_SPEED(
-                    saved_fan_speed
-                )
-            if (
-                DeviceFeatureEnum.SELECT_PORTABLE_WIND_SPEED
-                in self.device.supported_features
-            ):
-                desired_state_override = self.desired_state_SELECT_PORTABLE_WIND_SPEED(
-                    saved_fan_speed
-                )
-            if (
-                DeviceFeatureEnum.SELECT_PORTABLE_WIND_4VALUE_SPEED
-                in self.device.supported_features
-            ):
-                desired_state_override = (
-                    self.desired_state_SELECT_PORTABLE_WIND_4VALUE_SPEED(
+            saved_fan_speed = safe_get_value(
+                stored_data, f"fan_speed.{value}.value", None
+            )
+            if saved_fan_speed is not None:
+                desired_state_override = {}
+                if DeviceFeatureEnum.SELECT_WIND_SPEED in self.device.supported_features:
+                    desired_state_override = self.desired_state_SELECT_WIND_SPEED(
                         saved_fan_speed
                     )
-                )
-            if (
-                DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR
-                in self.device.supported_features
-            ):
-                desired_state_override = self.desired_state_SELECT_WIND_SPEED_7_GEAR(
-                    saved_fan_speed
-                )
-            if (
-                DeviceFeatureEnum.SELECT_WINDOW_AS_WIND_SPEED
-                in self.device.supported_features
-            ):
-                desired_state_override = self.desired_state_SELECT_WINDOW_AS_WIND_SPEED(
-                    saved_fan_speed
-                )
+                if (
+                    DeviceFeatureEnum.SELECT_PORTABLE_WIND_SPEED
+                    in self.device.supported_features
+                ):
+                    desired_state_override = (
+                        self.desired_state_SELECT_PORTABLE_WIND_SPEED(saved_fan_speed)
+                    )
+                if (
+                    DeviceFeatureEnum.SELECT_PORTABLE_WIND_4VALUE_SPEED
+                    in self.device.supported_features
+                ):
+                    desired_state_override = (
+                        self.desired_state_SELECT_PORTABLE_WIND_4VALUE_SPEED(
+                            saved_fan_speed
+                        )
+                    )
+                if (
+                    DeviceFeatureEnum.SELECT_WIND_SPEED_7_GEAR
+                    in self.device.supported_features
+                ):
+                    desired_state_override = (
+                        self.desired_state_SELECT_WIND_SPEED_7_GEAR(saved_fan_speed)
+                    )
+                if (
+                    DeviceFeatureEnum.SELECT_WINDOW_AS_WIND_SPEED
+                    in self.device.supported_features
+                ):
+                    desired_state_override = (
+                        self.desired_state_SELECT_WINDOW_AS_WIND_SPEED(saved_fan_speed)
+                    )
 
-            desired_state = {**desired_state, **desired_state_override}
+                desired_state = {**desired_state, **desired_state_override}
         return await self.coordinator.get_aws_iot().async_set_desired_state(
             self.device.device_id, desired_state
         )
@@ -427,17 +419,6 @@ class DesiredStateHandlerForSelect:
         )
 
     async def SELECT_WORK_MODE(self, value: AirPurifierWorkModeStrEnum):
-        stored_data = await get_stored_data(self.hass, self.device.device_id)
-        _LOGGER.info("SELECT_WORK_MODE - stored_data: %s", stored_data)
-        mode = self.device.mode_value_to_enum_mapp.get(
-            self.device.data.work_mode, AirPurifierWorkModeStrEnum.AUTO
-        )
-        stored_data, need_save = safe_set_value(
-            stored_data, "fan_speed." + mode + ".value", value, overwrite_if_exists=True
-        )
-        if need_save:
-            await set_stored_data(self.hass, self.device.device_id, stored_data)
-
         desired_state = {}
         _LOGGER.info("Setting SELECT_WORK_MODE to %s", value)
         match value:
@@ -880,26 +861,12 @@ def get_SELECT_WIND_SPEED_available_fn(device: Device) -> str:
     return mode != ModeEnum.DEHUMIDIFICATION
 
 
-def get_AIR_PURIFIER_BREEVA_FAN_WIND_SPEED_available_fn(device: Device) -> str:
-    _LOGGER.info(
-        "Checking wind_speed for device %s: %s", device.device_id, device.data.wind_speed
-    )
-    wind_speed = device.mode_value_to_enum_mapp.get(
-        device.data.wind_speed, AirPurifierFanWindSpeedStrEnum.LOW
-    )
-    _LOGGER.info("Determined wind_speed for device %s: %s", device.device_id, wind_speed)
-    return wind_speed
+def get_AIR_PURIFIER_BREEVA_FAN_WIND_SPEED_available_fn(device: Device) -> bool:
+    return bool(device and device.data and device.data.power_switch == 1)
 
 
-def get_WORK_MODE_available_fn(device: Device) -> str:
-    _LOGGER.info(
-        "Checking work_mode for device %s: %s", device.device_id, device.data.work_mode
-    )
-    mode = device.mode_value_to_enum_mapp.get(
-        device.data.work_mode, AirPurifierWorkModeStrEnum.AUTO
-    )
-    _LOGGER.info("Determined mode for device %s: %s", device.device_id, mode)
-    return mode
+def get_WORK_MODE_available_fn(device: Device) -> bool:
+    return bool(device and device.data and device.data.power_switch == 1)
 
 
 def get_SELECT_PORTABLE_WIND_SPEED_available_fn(device: Device) -> str:
@@ -1239,14 +1206,18 @@ class SelectHandler(TclEntityBase, SelectEntity):
     def icon(self):
         return self.icon_fn(self.device)
 
-    @property
-    def state(self):
+    def refresh_device(self) -> None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
         self.iot_handler.refreshDevice(self.device)
+
+    @property
+    def current_option(self) -> str | None:
+        self.refresh_device()
         return self.iot_handler.current_state()
 
     async def async_select_option(self, option: str) -> None:
         # _LOGGER.info("SelectHandler.async_select_option: %s", option)
+        self.refresh_device()
         await self.iot_handler.call_select_option(option)
         await self.coordinator.async_refresh()
 

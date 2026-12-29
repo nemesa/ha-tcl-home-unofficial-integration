@@ -41,8 +41,9 @@ async def async_setup_entry(
                     if device.is_online == 1
                     else "mdi:cloud-cancel-outline"
                 ),
-                is_on_fn=lambda device: device.is_online,
+                is_on_fn=lambda device: bool(device.is_online == 1),
                 is_available_fn=lambda device: True,
+                device_class=BinarySensorDeviceClass.CONNECTIVITY,
             )
         )
         if (
@@ -78,6 +79,7 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
         name: str,
         icon_fn: lambda device: str,
         is_on_fn: lambda device: bool,
+        device_class: BinarySensorDeviceClass = BinarySensorDeviceClass.POWER,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.hass=hass
@@ -85,7 +87,7 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
         self.type = type
         self.icon_fn = icon_fn
         self.is_on_fn = is_on_fn
-        self.prev_state = self.is_on_fn(self.device)
+        self._device_class = device_class
 
     @property
     def icon(self):
@@ -93,16 +95,13 @@ class BinarySensorHandler(TclEntityBase, BinarySensorEntity):
 
     @property
     def device_class(self) -> str:
-        return BinarySensorDeviceClass.POWER
+        return self._device_class
 
     @property
     def is_on(self) -> bool | None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
         new_state = self.is_on_fn(self.device)
-        if self.type == "IsOnline" and new_state != self.prev_state:
-            self.hass.async_create_task(self.coordinator.async_refresh())
-        self.prev_state = new_state
-        return new_state
+        return None if new_state is None else bool(new_state)
 
 
 class BinarySensorHandlerOccupancy(TclEntityBase, BinarySensorEntity):
@@ -126,12 +125,13 @@ class BinarySensorHandlerOccupancy(TclEntityBase, BinarySensorEntity):
 
     @property
     def device_class(self) -> str:
-        return BinarySensorDeviceClass.OCCUPANCY
+        return BinarySensorDeviceClass.PROBLEM
 
     @property
     def is_on(self) -> bool | None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        return self.is_on_fn(self.device)
+        val = self.is_on_fn(self.device)
+        return None if val is None else bool(val)
 
 
 class DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
@@ -147,6 +147,7 @@ class DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
         icon_fn: lambda device: str,
         is_on_fn: lambda device: bool,
         is_available_fn: lambda device: bool,
+        device_class: BinarySensorDeviceClass = BinarySensorDeviceClass.POWER,
     ) -> None:
         BinarySensorHandler.__init__(
             self,
@@ -157,6 +158,7 @@ class DynamicBinarySensorHandlerNoAutoIsOnlineCheck(
             name=name,
             icon_fn=icon_fn,
             is_on_fn=is_on_fn,
+            device_class=device_class,
         )
         self.is_available_fn = is_available_fn
 

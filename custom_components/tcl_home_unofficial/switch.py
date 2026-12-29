@@ -500,7 +500,7 @@ async def async_setup_entry(
                     device=device,
                     deviceFeature=DeviceFeatureEnum.SWITCH_DRYING,
                     type="Drying",
-                    name="Drying Switch",
+                    name=get_SWITCH_DRYING_name(device),
                     icon_fn=lambda device: (
                         "mdi:opacity"
                         if device and device.data and device.data.anti_moldew == 1
@@ -691,17 +691,23 @@ class SwitchHandler(TclEntityBase, SwitchEntity):
     def icon(self):
         return self.icon_fn(self.device)
 
-    @property
-    def is_on(self) -> bool | None:
+    def refresh_device(self) -> None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
         self.iot_handler.refreshDevice(self.device)
-        return self.is_on_fn(self.device)
+
+    @property
+    def is_on(self) -> bool | None:
+        self.refresh_device()
+        val = self.is_on_fn(self.device)
+        return None if val is None else bool(val)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
+        self.refresh_device()
         await self.iot_handler.call_switch(1)
         await self.coordinator.async_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        self.refresh_device()
         await self.iot_handler.call_switch(0)
         await self.coordinator.async_refresh()
 
@@ -731,7 +737,8 @@ class ConfigSwitchHandler(TclEntityBase, SwitchEntity):
     @property
     def is_on(self) -> bool | None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
-        return safe_get_value(self.device.storage, self.config_path, False)
+        val = safe_get_value(self.device.storage, self.config_path, False)
+        return None if val is None else bool(val)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)

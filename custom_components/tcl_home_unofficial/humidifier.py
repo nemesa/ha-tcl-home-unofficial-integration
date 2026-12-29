@@ -27,7 +27,9 @@ from .select import DesiredStateHandlerForSelect
 _LOGGER = logging.getLogger(__name__)
 
 
-def get_current_mode_fn(device: Device) -> str:    
+def get_current_mode_fn(device: Device) -> str:
+    if not device or not device.data:
+        return DehumidifierModeEnum.DRY
     return device.mode_value_to_enum_mapp.get(device.data.work_mode, DehumidifierModeEnum.DRY)
 
 async def async_setup_entry(
@@ -53,8 +55,12 @@ async def async_setup_entry(
                     humidity_set_feature=DeviceFeatureEnum.NUMBER_DEHUMIDIFIER_HUMIDITY,
                     is_on_fn=lambda device: (device and device.data and device.data.power_switch==1),
                     current_mode_fn= lambda device: get_current_mode_fn(device),
-                    current_humidity_fn=lambda device: device.data.env_humidity,
-                    target_humidity_fn=lambda device: device.data.humidity,
+                    current_humidity_fn=lambda device: (
+                        device.data.env_humidity if device and device.data else None
+                    ),
+                    target_humidity_fn=lambda device: (
+                        device.data.humidity if device and device.data else None
+                    ),
                     options_mode=[map_mode_to_humidifier_mode(e) for e in device.get_supported_modes()],
                 )
             )
@@ -104,6 +110,8 @@ def map_humidifier_mode_to_tcl_mode(mode: str) -> DehumidifierModeEnum:
     
 class DeHumidifierHandler(TclEntityBase, HumidifierEntity):
     _attr_should_poll = False
+    _attr_min_humidity = 1
+    _attr_max_humidity = 99
 
     def __init__(
         self,
@@ -151,7 +159,9 @@ class DeHumidifierHandler(TclEntityBase, HumidifierEntity):
 
         
         self._attr_is_on = self.is_on_fn(device)
-        self._attr_action = HumidifierAction.DRYING,
+        self._attr_action = (
+            HumidifierAction.DRYING if self._attr_is_on else HumidifierAction.OFF
+        )
         self._attr_supported_features = HumidifierEntityFeature(0)
 
         if options_mode != None and len(options_mode) > 0:
@@ -170,11 +180,45 @@ class DeHumidifierHandler(TclEntityBase, HumidifierEntity):
         self.iot_handler_humidity.refreshDevice(self.device)
         self.iot_handler_mode.refreshDevice(self.device)
 
+    @property
+    def is_on(self) -> bool | None:
+        self.refresh_device()
+        val = self.is_on_fn(self.device)
+        return None if val is None else bool(val)
+
+    @property
+    def mode(self) -> str | None:
+        self.refresh_device()
+        return map_mode_to_humidifier_mode(self.current_mode_fn(self.device))
+
+    @property
+    def target_humidity(self) -> float | None:
+        self.refresh_device()
+        return self.target_humidity_fn(self.device)
+
+    @property
+    def current_humidity(self) -> float | None:
+        self.refresh_device()
+        return self.current_humidity_fn(self.device)
+
+    @property
+    def action(self) -> HumidifierAction | None:
+        self.refresh_device()
+        if not self.is_on_fn(self.device):
+            return HumidifierAction.OFF
+        current_h = self.current_humidity_fn(self.device)
+        target_h = self.target_humidity_fn(self.device)
+        if current_h is not None and target_h is not None and current_h <= target_h:
+            return HumidifierAction.IDLE
+        return HumidifierAction.DRYING
+
     async def async_turn_on(self, **kwargs: Any) -> None:
+        self.refresh_device()
         await self.iot_handler_power.call_switch(1)
         await self.coordinator.async_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        self.refresh_device()
         await self.iot_handler_power.call_switch(0)
         await self.coordinator.async_refresh()
 

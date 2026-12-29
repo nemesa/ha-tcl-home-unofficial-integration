@@ -99,7 +99,7 @@ async def async_setup_entry(
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
-                    native_unit_of_measurement="",
+                    native_unit_of_measurement=None,
                     value_fn=lambda device: device.data.tvoc_level,
                 )
             )
@@ -125,7 +125,7 @@ async def async_setup_entry(
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
-                    native_unit_of_measurement="",
+                    native_unit_of_measurement=None,
                     value_fn=lambda device: device.data.sensor_TVOC_level,
                 )
             )
@@ -140,7 +140,7 @@ async def async_setup_entry(
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
-                    native_unit_of_measurement="",
+                    native_unit_of_measurement=None,
                     value_fn=lambda device: device.data.pm25_sensor_level,
                 )
             )
@@ -154,7 +154,7 @@ async def async_setup_entry(
                     device_classification=None,
                     state_classification=SensorStateClass.MEASUREMENT,
                     icon_fn=lambda device: "mdi:dots-hexagon",
-                    native_unit_of_measurement="",
+                    native_unit_of_measurement=None,
                     value_fn=lambda device: device.data.voc_sensor_level,
                 )
             )
@@ -175,6 +175,7 @@ async def async_setup_entry(
                     type="YesterdayEnergyConsumption",
                     name="Yesterday Energy Consumption",
                     value_fn=lambda device: round(device.extra_tcl_data.get("yesterday_total_electricity",0),2),
+                    state_classification=SensorStateClass.TOTAL,
                 )
             )
         if DeviceFeatureEnum.SENSOR_WORK_TIME_DAILY in device.supported_features:            
@@ -198,7 +199,7 @@ async def async_setup_entry(
                     type="YesterdayWorkTime",
                     name="Yesterday Work Time",
                     device_classification=SensorDeviceClass.DURATION,
-                    state_classification=SensorStateClass.TOTAL_INCREASING,
+                    state_classification=SensorStateClass.TOTAL,
                     native_unit_of_measurement=UnitOfTime.HOURS,
                     icon_fn=lambda device: "mdi:clock-time-eight-outline",
                     value_fn=lambda device: round((device.extra_tcl_data.get("yesterday_work_time",0)/60),2),
@@ -367,9 +368,11 @@ class EnergyConsumptionSensor(TclEntityBase, SensorEntity):
         type: str,
         name: str,
         value_fn,
+        state_classification: SensorStateClass | None = SensorStateClass.TOTAL_INCREASING,
     ) -> None:
         TclEntityBase.__init__(self, coordinator, type, name, device)
         self.value_fn = value_fn
+        self.state_classification = state_classification
     @property
     def device_class(self) -> str:
         return SensorDeviceClass.ENERGY
@@ -382,4 +385,4 @@ class EnergyConsumptionSensor(TclEntityBase, SensorEntity):
         return UnitOfEnergy.KILO_WATT_HOUR
     @property
     def state_class(self) -> str | None:
-        return SensorStateClass.TOTAL_INCREASING
+        return self.state_classification
