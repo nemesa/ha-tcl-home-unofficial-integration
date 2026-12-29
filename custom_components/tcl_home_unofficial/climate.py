@@ -119,7 +119,13 @@ async def async_setup_entry(
                     name="Climate",
                     power_switch_feature=DeviceFeatureEnum.SWITCH_POWER,
                     mode_select_feature=DeviceFeatureEnum.SELECT_MODE,
-                    temperature_set_feature=DeviceFeatureEnum.NUMBER_TARGET_TEMPERATURE,
+                    temperature_set_feature=(
+                        DeviceFeatureEnum.NUMBER_TARGET_DEGREE
+                        if DeviceFeatureEnum.NUMBER_TARGET_DEGREE
+                        in device.supported_features
+                        or device.device_type == DeviceTypeEnum.PORTABLE_AC
+                        else DeviceFeatureEnum.NUMBER_TARGET_TEMPERATURE
+                    ),
                     vertical_air_direction_select_feature=get_vertical_air_direction_feature(
                         device
                     ),
@@ -266,6 +272,9 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         self._attr_supported_features |= ClimateEntityFeature.TURN_OFF
         self._attr_supported_features |= ClimateEntityFeature.TURN_ON
 
+        self._swing_modes = []
+        self._swing_horizontal_modes = []
+
         if self.vertical_air_direction_select_feature is not None:
             self._attr_supported_features |= ClimateEntityFeature.SWING_MODE
 
@@ -374,17 +383,21 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         self.refresh_device()
 
         value = kwargs.get(ATTR_TEMPERATURE)
+        if value is None:
+            return
         await self.iot_handler_temp.call_set_number(value)
         await self.iot_handler_temp.store_target_temp(value)
         await self.coordinator.async_refresh()
         self.async_write_ha_state()
 
     async def async_set_swing_mode(self, swing_mode: str) -> None:
+        self.refresh_device()
         if self.vertical_air_direction_select_feature is not None:
             await self.iot_handler_vertical_air_direction.call_select_option(swing_mode)
             await self.coordinator.async_refresh()
 
     async def async_set_swing_horizontal_mode(self, swing_horizontal_mode: str) -> None:
+        self.refresh_device()
         if self.horizontal_air_direction_select_feature is not None:
             await self.iot_handler_horizontal_air_direction.call_select_option(
                 swing_horizontal_mode
@@ -392,10 +405,12 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
             await self.coordinator.async_refresh()
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
+        self.refresh_device()
         await self.iot_handler_wind_speed.call_select_option(fan_mode)
         await self.coordinator.async_refresh()
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        self.refresh_device()
         if hvac_mode == HVACMode.OFF:
             await self.iot_handler_power.call_switch(0)
         else:
@@ -406,9 +421,11 @@ class ClimateHandler(TclEntityBase, ClimateEntity):
         await self.coordinator.async_refresh()
 
     async def async_turn_on(self) -> None:
+        self.refresh_device()
         await self.iot_handler_power.call_switch(1)
         await self.coordinator.async_refresh()
 
     async def async_turn_off(self) -> None:
+        self.refresh_device()
         await self.iot_handler_power.call_switch(0)
         await self.coordinator.async_refresh()

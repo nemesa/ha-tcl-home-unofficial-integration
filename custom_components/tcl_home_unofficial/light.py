@@ -98,7 +98,7 @@ class LightWithBrightesOnlyHandler(
         return int(brightness)
 
     @property
-    def is_on(self) -> int | None:
+    def is_on(self) -> bool | None:
         self.device = self.coordinator.get_device_by_id(self.device.device_id)
         is_on = 0
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
@@ -109,12 +109,14 @@ class LightWithBrightesOnlyHandler(
         """Turn the light on."""
         self._attr_is_on = True
 
-        if ATTR_BRIGHTNESS in kwargs:
-            self._attr_brightness = kwargs[ATTR_BRIGHTNESS]
-
         if self.light_feature == DeviceFeatureEnum.LIGHT_AMBIENT:
-            # convert HA 0-255 brightnes to 0-100 %
-            brightness = int(floor(self._attr_brightness * 100 / 255.0))
+            self.device = self.coordinator.get_device_by_id(self.device.device_id)
+            if ATTR_BRIGHTNESS in kwargs:
+                self._attr_brightness = kwargs[ATTR_BRIGHTNESS]
+                # convert HA 0-255 brightness to 0-100 %
+                brightness = int(floor(kwargs[ATTR_BRIGHTNESS] * 100 / 255.0))
+            else:
+                brightness = int(self.device.data.ambient_light_brightness)
             desired_state = {
                 "ambientLight": {
                     "powerSwitch": 1,

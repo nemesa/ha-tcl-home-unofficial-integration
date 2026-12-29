@@ -51,21 +51,30 @@ class DesiredStateHandlerForNumber:
         mode = self.device.mode_value_to_enum_mapp.get(
             self.device.data.work_mode, ModeEnum.AUTO
         )
-        # _LOGGER.info("Storing target temperature %s for mode %s in device storage %s",value,mode,self.device.device_id)
-        stored_data["target_temperature"][mode]["value"] = value
+        stored_data, need_save = safe_set_value(
+            stored_data,
+            f"target_temperature.{mode}.value",
+            value,
+            overwrite_if_exists=True,
+        )
         self.device.storage = stored_data
-        await set_stored_data(self.hass, self.device.device_id, stored_data)
-
+        if need_save:
+            await set_stored_data(self.hass, self.device.device_id, stored_data)
 
     async def store_humidity(self, value: int | float):
         stored_data = await get_stored_data(self.hass, self.device.device_id)
         mode = self.device.mode_value_to_enum_mapp.get(
             self.device.data.work_mode, DehumidifierModeEnum.DRY
         )
-        # _LOGGER.info("Storing target temperature %s for mode %s in device storage %s",value,mode,self.device.device_id)
-        stored_data["humidity"][mode]["value"] = value
+        stored_data, need_save = safe_set_value(
+            stored_data,
+            f"humidity.{mode}.value",
+            value,
+            overwrite_if_exists=True,
+        )
         self.device.storage = stored_data
-        await set_stored_data(self.hass, self.device.device_id, stored_data)
+        if need_save:
+            await set_stored_data(self.hass, self.device.device_id, stored_data)
 
     async def NUMBER_TARGET_TEMPERATURE(self, value: int | float):
         # _LOGGER.info("Setting target temperature to %s %s", value, self.device)        
@@ -197,7 +206,7 @@ async def async_setup_entry(
                     deviceFeature=DeviceFeatureEnum.NUMBER_DEHUMIDIFIER_HUMIDITY,
                     name="Set Target Humidity",
                     type="SetDehumidifierHumidity",
-                    available_fn=lambda device: is_allowed(device),
+                    available_fn=lambda device: True,
                     current_value_fn=lambda device: device.data.humidity
                 )
             )
@@ -287,6 +296,20 @@ class TemperatureHandler(TclEntityBase, NumberEntity):
         if self.device.is_online:
             return self.available_fn(self.device)
         return False
+
+    @property
+    def native_min_value(self) -> float:
+        return safe_get_value(self.device.storage, "user_config.settings.min_temp", 18)
+
+    @property
+    def native_max_value(self) -> float:
+        return safe_get_value(self.device.storage, "user_config.settings.max_temp", 36)
+
+    @property
+    def native_step(self) -> float:
+        return safe_get_value(
+            self.device.storage, "user_config.settings.native_temp_step", 1
+        )
 
     @property
     def device_class(self) -> str:

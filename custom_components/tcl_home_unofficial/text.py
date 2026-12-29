@@ -75,7 +75,15 @@ async def async_setup_entry(
                 type="diag.error_codes_array",
                 name="Error Codes",
                 device=device,
-                value_function=lambda device: device.data.error_code,
+                value_function=lambda device: (
+                    ", ".join(str(x) for x in device.data.error_code)
+                    if isinstance(device.data.error_code, list)
+                    else (
+                        ""
+                        if device.data.error_code is None
+                        else str(device.data.error_code)
+                    )
+                ),
                 enabled=True,
             )
         )
@@ -211,7 +219,7 @@ class TextOutEntityNonPolling(TclNonPollingEntityBase, TextEntity):
 class TextOutEntity(TclEntityBase, TextEntity):
     _attr_has_entity_name = True
     _attr_name = None
-    _attr_should_poll = True
+    _attr_should_poll = False
     _attr_force_update = True
 
     def __init__(
