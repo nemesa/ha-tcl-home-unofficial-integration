@@ -7,6 +7,7 @@ import logging
 
 import boto3
 import boto3.session
+from botocore.config import Config as BotocoreConfig
 
 from homeassistant.core import HomeAssistant
 
@@ -48,9 +49,12 @@ class AwsIot:
         self.client = None
         self.use_fakes = use_fakes
 
-    async def async_setup_client(self) -> None:
+    async def async_setup_client(self, force_refresh: bool = False) -> None:
         aws_region = await self.session_manager.get_aws_region()
-        awsCred = await self.session_manager.async_aws_credentials()
+        if force_refresh:
+            awsCred = await self.session_manager.async_force_aws_credentials()
+        else:
+            awsCred = await self.session_manager.async_aws_credentials()
 
         boto3Session = boto3.session.Session(
             region_name=aws_region,
@@ -59,10 +63,26 @@ class AwsIot:
             aws_session_token=awsCred.Credentials.session_token,
         )
 
+        client_config = BotocoreConfig(
+            connect_timeout=10,
+            read_timeout=15,
+            retries={"max_attempts": 2, "mode": "standard"},
+        )
         self.client = await self.hass.async_add_executor_job(
-            partial(boto3Session.client, service_name="iot-data")
+            partial(
+                boto3Session.client,
+                service_name="iot-data",
+                config=client_config,
+            )
         )
         # self.client = boto3Session.client(service_name="iot-data")
+
+    async def _async_reset_client(self) -> None:
+        """Close existing client in executor and recreate with fresh credentials."""
+        if self.client is not None:
+            await self.hass.async_add_executor_job(self.client.close)
+            self.client = None
+        await self.async_setup_client(force_refresh=True)
 
     async def async_init(self) -> None:
         await self.session_manager.async_load()
@@ -205,8 +225,7 @@ class AwsIot:
         except Exception as e:
             # re-try if the error is due to expired credentials
             if not fromException:
-                self.client.close()
-                await self.async_setup_client()
+                await self._async_reset_client()
                 return await self.execute_and_re_try_call_with_device_id(
                     function=function,
                     device_id=device_id,
@@ -233,8 +252,7 @@ class AwsIot:
         except Exception as e:
             # re-try if the error is due to expired credentials
             if not fromException:
-                self.client.close()
-                await self.async_setup_client()
+                await self._async_reset_client()
                 return (
                     await self.execute_and_re_try_call_with_device_id_and_desired_state(
                         function=function,
