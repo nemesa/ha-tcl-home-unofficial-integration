@@ -18,7 +18,7 @@ class TCL_DuctAC_DeviceData:
         self.beep_switch                = int(try_get_value(delta, aws_thing_state, "beepSwitch", -1))
         self.screen                     = int(try_get_value(delta, aws_thing_state, "screen", -1))
         self.target_temperature         = int(try_get_value(delta, aws_thing_state, "targetTemperature", -1))
-        self.current_temperature        = int(try_get_value(delta, aws_thing_state, "currentTemperature", -1))
+        self.current_temperature        = float(try_get_value(delta, aws_thing_state, "currentTemperature", -1))
         self.work_mode                  = int(try_get_value(delta, aws_thing_state, "workMode", -1))
         self.vertical_direction         = int(try_get_value(delta, aws_thing_state, "verticalDirection", -1))
         self.eight_add_hot              = int(try_get_value(delta, aws_thing_state, "eightAddHot", -1))
@@ -28,13 +28,14 @@ class TCL_DuctAC_DeviceData:
         self.wind_speed_auto_switch     = int(try_get_value(delta, aws_thing_state, "windSpeedAutoSwitch", -1))
         self.wind_speed_7_gear          = int(try_get_value(delta, aws_thing_state, "windSpeed7Gear", -1))
         self.ai_eco                     = int(try_get_value(delta, aws_thing_state, "AIECOSwitch", -1))
-        self.external_unit_temperature  = int(try_get_value(delta, aws_thing_state, "externalUnitTemperature", -1))
+        self.external_unit_temperature  = float(try_get_value(delta, aws_thing_state, "externalUnitTemperature", -1))
+        self.generator_mode             = int(try_get_value(delta, aws_thing_state, "generatorMode", -1))
 
     device_id: str
     power_switch: int | bool
     beep_switch: int | bool
     target_temperature: int
-    current_temperature: int
+    current_temperature: float
     vertical_direction: int
     sleep: int
     anti_moldew: int
@@ -44,7 +45,8 @@ class TCL_DuctAC_DeviceData:
     wind_speed_7_gear: int
     ai_eco: int
     wind_speed_auto_switch: int
-    external_unit_temperature: int
+    generator_mode: int
+    external_unit_temperature: float
 
 
 async def get_stored_duct_ac_data(
